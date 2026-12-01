@@ -691,31 +691,7 @@ elif st.session_state.page == "solo_setup":
             "Nombre de questions",
             [5, 10, 15, 20]
         )
-
-        if st.button("COMMENCER LA PARTIE"):
-
-            questions = get_questions(category)
-            random.shuffle(questions)
-
-            st.session_state.solo_questions = questions[:number]
-            st.session_state.solo_index = 0
-            st.session_state.solo_score = 0
-            st.session_state.solo_answered = False
-            st.session_state.solo_feedback = None
-            st.session_state.solo_points_earned = 0
-            st.session_state.solo_timeout = False
-            st.session_state.solo_started_at = time.time()
-
-            if not questions:
-                st.warning("Aucune question disponible.")
-            else:
-                navigate("solo_game")
-
-    except Exception as e:
-        st.error(f"Erreur : {e}")
-
-    if st.button("RETOUR"):
-        navigate("home")
+c
 
 
 # ---------------- SOLO GAME -----------------------
