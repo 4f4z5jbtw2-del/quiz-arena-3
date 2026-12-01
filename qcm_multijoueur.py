@@ -453,6 +453,7 @@ def has_answered(game_id, player_id, question_id):
 
 
 
+
 def submit_multiplayer_answer(question, answer_index, points=0):
     game = st.session_state.game
     player = st.session_state.player
@@ -480,38 +481,28 @@ def submit_multiplayer_answer(question, answer_index, points=0):
             st.error("Joueur introuvable dans game_players.")
             return False
 
-        
-links = db_get("game_players", {
-    "game_id": f"eq.{game['id']}",
-    "player_id": f"eq.{player['id']}",
-    "limit": "1"
-})
+        db_post("game_answers", {
+            "game_id": game["id"],
+            "player_id": player["id"],
+            "question_id": question["id"],
+            "answer_index": answer_index
+        })
 
-if not links:
-    st.error("Joueur introuvable dans game_players.")
-    return False
+        if correct and points > 0:
+            current_score = int(links[0].get("score") or 0)
 
-db_post("game_answers", {
-    "game_id": game["id"],
-    "player_id": player["id"],
-    "question_id": question["id"],
-    "answer_index": answer_index
-})
+            db_patch("game_players", {
+                "id": f"eq.{links[0]['id']}"
+            }, {
+                "score": current_score + int(points)
+            })
 
-if correct and points > 0:
-    current_score = int(links[0].get("score") or 0)
+        return correct
 
-    db_patch("game_players", {
-        "id": f"eq.{links[0]['id']}"
-    }, {
-        "score": current_score + int(points)
-    })
+    except Exception as e:
+        st.error(f"Erreur de réponse : {e}")
+        return False
 
-return correct
-
-except Exception as e:
-    st.error(f"Erreur de réponse : {e}")
-    return False
 
 
 
