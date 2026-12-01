@@ -499,16 +499,16 @@ def submit_multiplayer_answer(question, answer_index, points=0):
             "player_id": player["id"],
             "question_id": question["id"],
             "answer_index": answer_index
-        })
+      
+            if correct and points > 0:
+    current_score = int(links[0].get("score") or 0)
+    new_score = current_score + int(points)
 
-        if correct and points > 0:
-            current_score = int(links[0].get("score") or 0)
-
-            db_patch("game_players", {
-                "id": f"eq.{links[0]['id']}"
-            }, {
-                "score": current_score + int(points)
-            })
+    db_patch("game_players", {
+        "id": f"eq.{links[0]['id']}"
+    }, {
+        "score": new_score
+    })
 
         return correct
 
