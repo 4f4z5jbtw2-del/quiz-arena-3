@@ -299,31 +299,23 @@ def login(pseudo):
 
 # ---------------- QUESTIONS -----------------------
 
+
 def get_questions(category="Toutes"):
-    params = {"select": "*", "limit": "500"}
+    params = {
+        "select": "*",
+        "limit": "500",
+        "order": "id.asc"
+    }
 
     if category != "Toutes":
         params["category"] = f"eq.{category}"
 
-    return db_get("questions", params)
+    questions = db_get("questions", params)
 
+    if not isinstance(questions, list):
+        raise Exception("Format des questions invalide.")
 
-def get_categories():
-    questions = get_questions()
-
-    return sorted(set(
-        q["category"] for q in questions
-        if q.get("category")
-    ))
-
-
-def get_options(question):
-    options = question.get("options", [])
-
-    if isinstance(options, str):
-        options = json.loads(options)
-
-    return options
+    return questions
 
 
 # ---------------- MULTIPLAYER ---------------------
