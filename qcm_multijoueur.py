@@ -745,7 +745,7 @@ elif st.session_state.page == "solo_game":
             st.session_state.solo_answered = False
             st.session_state.solo_feedback = None
 
-                if index >= len(questions):
+if index >= len(questions):
 
             st.markdown("## 🏆 PARTIE TERMINÉE")
 
