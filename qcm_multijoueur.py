@@ -533,8 +533,8 @@ def show_leaderboard():
         for link in links:
             pid = link["player_id"]
             scores[pid] = (
-                scores.get(pid, 0) + link.get("score", 0)
-            )
+    scores.get(pid, 0) + int(link.get("score") or 0)
+)
 
         ranking = sorted(
             scores.items(),
