@@ -301,6 +301,19 @@ def login(pseudo):
 
 
 
+
+def get_questions(category="Toutes"):
+    params = {
+        "select": "*",
+        "limit": "500"
+    }
+
+    if category != "Toutes":
+        params["category"] = f"eq.{category}"
+
+    return db_get("questions", params)
+
+
 def get_categories():
     questions = get_questions()
 
