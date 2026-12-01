@@ -810,44 +810,36 @@ elif st.session_state.page == "solo_game":
                     disabled=st.session_state.solo_answered
                 )
 
-                # VALIDATE ANSWER
-                if not st.session_state.solo_answered:
+# VALIDATE ANSWER
+if not st.session_state.solo_answered:
 
-                    if st.button("VALIDER LA RÉPONSE"):
+    if st.button("VALIDER LA RÉPONSE"):
 
-                        elapsed = (
-                            time.time()
-                            - st.session_state.solo_start_time
-                        )
+        elapsed = (
+            time.time()
+            - st.session_state.solo_start_time
+        )
 
-                        if elapsed >= TIME_LIMIT:
-                            st.session_state.solo_feedback = "timeout"
+        if elapsed >= TIME_LIMIT:
+            st.session_state.solo_feedback = "timeout"
 
-                        else:
-                            try:
-                                correct_index = int(
-                                    question["correct_index"]
-                                )
+        else:
+            correct_index = int(question["correct_index"])
+            selected_index = options.index(selected)
 
-                                selected_index = options.index(selected)
+            if selected_index == correct_index:
 
-                                if selected_index == correct_index:
+                points = calculate_points(elapsed)
 
-                                    points = calculate_points(elapsed)
+                st.session_state.solo_score += points
+                st.session_state.solo_feedback = "correct"
+                st.session_state.solo_last_points = points
 
-                                    st.session_state.solo_score += points
+            else:
+                st.session_state.solo_feedback = "incorrect"
 
-                                    st.session_state.solo_feedback = "correct"
-                                    st.session_state.solo_last_points = points
-
-                                else:
-                                    st.session_state.solo_feedback = "incorrect"
-
-                            except Exception as e:
-                                st.error(f"Erreur : {e}")
-
-                        st.session_state.solo_answered = True
-                        st.rerun()
+        st.session_state.solo_answered = True
+        st.rerun()
 
             # FEEDBACK
             if st.session_state.solo_answered:
