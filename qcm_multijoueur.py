@@ -448,18 +448,6 @@ def start_game():
 
 # ---------------- ANSWERS --------------------------
 
-def has_answered(game_id, player_id, question_id):
-    answers = db_get("game_answers", {
-        "game_id": f"eq.{game_id}",
-        "player_id": f"eq.{player_id}",
-        "question_id": f"eq.{question_id}",
-        "limit": "1"
-    })
-
-    return bool(answers)
-
-
-
 
 def submit_multiplayer_answer(question, answer_index, points=0):
     game = st.session_state.game
@@ -495,20 +483,31 @@ def submit_multiplayer_answer(question, answer_index, points=0):
             "answer_index": answer_index
         })
 
-        if correct and points > 0:
+        if correct:
             current_score = int(links[0].get("score") or 0)
+            new_score = current_score + max(0, int(points))
 
-            db_patch("game_players", {
+            updated = db_patch("game_players", {
                 "id": f"eq.{links[0]['id']}"
             }, {
-                "score": current_score + int(points)
+                "score": new_score
             })
+
+            check = db_get("game_players", {
+                "id": f"eq.{links[0]['id']}",
+                "limit": "1"
+            })
+
+            if not check or int(check[0].get("score") or 0) != new_score:
+                st.error("Erreur : le score n'a pas été enregistré.")
+                return False
 
         return correct
 
     except Exception as e:
         st.error(f"Erreur de réponse : {e}")
         return False
+
 
 
 
