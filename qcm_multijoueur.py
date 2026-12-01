@@ -801,7 +801,7 @@ else:
                 st.session_state.page = "solo_setup"
                 st.rerun()
 
-        else:
+else:
             question = questions[index]
 
             options = get_options(question)
