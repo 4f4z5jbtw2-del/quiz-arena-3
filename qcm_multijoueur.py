@@ -402,20 +402,6 @@ def get_room_players(game_id):
 
     result = []
 
-    for link in links:
-        people = db_get("players", {
-            "id": f"eq.{link['player_id']}",
-            "limit": "1"
-        })
-
-        if people:
-            result.append({
-                "pseudo": people[0]["pseudo"],
-                "score": link.get("score") or 0
-            })
-
-    return result
-
 
 def refresh_game():
     game = st.session_state.game
