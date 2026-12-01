@@ -841,43 +841,44 @@ if not st.session_state.solo_answered:
         st.session_state.solo_answered = True
         st.rerun()
 
-            # FEEDBACK
-            if st.session_state.solo_answered:
 
-                correct_index = int(question["correct_index"])
+# FEEDBACK
+if st.session_state.solo_answered:
 
-                if st.session_state.solo_feedback == "correct":
+    correct_index = int(question["correct_index"])
 
-                    st.success(
-                        f"✅ Bonne réponse ! +{st.session_state.solo_last_points} points"
-                    )
+    if st.session_state.solo_feedback == "correct":
 
-                elif st.session_state.solo_feedback == "incorrect":
+        st.success(
+            f"✅ Bonne réponse ! +{st.session_state.solo_last_points} points"
+        )
 
-                    st.error("❌ Mauvaise réponse.")
+    elif st.session_state.solo_feedback == "incorrect":
 
-                else:
-                    st.warning("⏰ Temps écoulé !")
+        st.error("❌ Mauvaise réponse.")
 
-                st.info(
-                    f"Bonne réponse : {options[correct_index]}"
-                )
+    else:
+        st.warning("⏰ Temps écoulé !")
 
-                explanation = question.get("explanation")
+    st.info(
+        f"Bonne réponse : {options[correct_index]}"
+    )
 
-                if explanation:
-                    st.write("**Explication :**")
-                    st.write(explanation)
+    explanation = question.get("explanation")
 
-                st.metric(
-                    "SCORE ACTUEL",
-                    f"{st.session_state.solo_score} points"
-                )
+    if explanation:
+        st.write("**Explication :**")
+        st.write(explanation)
 
-                if st.button("QUESTION SUIVANTE ➜"):
+    st.metric(
+        "SCORE ACTUEL",
+        f"{st.session_state.solo_score} points"
+    )
 
-                    st.session_state.solo_index += 1
-                    st.rerun()
+    if st.button("QUESTION SUIVANTE ➜"):
+
+        st.session_state.solo_index += 1
+        st.rerun()
 
 
 # ---------------- MULTIPLAYER MENU -----------------
