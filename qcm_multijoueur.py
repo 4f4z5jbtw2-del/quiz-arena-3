@@ -766,7 +766,7 @@ if index >= len(questions):
                 st.session_state.page = "home"
                 st.rerun()
 
-        else:
+else:
 
             question = questions[index]
 
