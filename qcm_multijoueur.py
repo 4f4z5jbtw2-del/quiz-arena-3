@@ -680,7 +680,8 @@ elif st.session_state.page == "solo_setup":
             "Nombre de questions",
             [5, 10, 15, 20]
         )
-
+    except Exception as e:
+        st.error(f"Erreur : {e}")
 
 
 # ---------------- SOLO GAME -----------------------
