@@ -466,6 +466,7 @@ def has_answered(game_id, player_id, question_id):
     return bool(answers)
 
 
+
 def submit_multiplayer_answer(question, answer_index, points=0):
     game = st.session_state.game
     player = st.session_state.player
@@ -478,6 +479,21 @@ def submit_multiplayer_answer(question, answer_index, points=0):
         ):
             return None
 
+        correct = (
+            answer_index >= 0
+            and answer_index == int(question["correct_index"])
+        )
+
+        links = db_get("game_players", {
+            "game_id": f"eq.{game['id']}",
+            "player_id": f"eq.{player['id']}",
+            "limit": "1"
+        })
+
+        if not links:
+            st.error("Joueur introuvable dans game_players.")
+            return False
+
         db_post("game_answers", {
             "game_id": game["id"],
             "player_id": player["id"],
@@ -485,26 +501,14 @@ def submit_multiplayer_answer(question, answer_index, points=0):
             "answer_index": answer_index
         })
 
-        correct = (
-            answer_index >= 0
-            and answer_index == int(question["correct_index"])
-        )
-
         if correct and points > 0:
-            links = db_get("game_players", {
-                "game_id": f"eq.{game['id']}",
-                "player_id": f"eq.{player['id']}",
-                "limit": "1"
+            current_score = int(links[0].get("score") or 0)
+
+            db_patch("game_players", {
+                "id": f"eq.{links[0]['id']}"
+            }, {
+                "score": current_score + int(points)
             })
-
-            if links:
-                score = links[0].get("score", 0)
-
-                db_patch("game_players", {
-                    "id": f"eq.{links[0]['id']}"
-                }, {
-                    "score": score + int(points)
-                })
 
         return correct
 
