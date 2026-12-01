@@ -411,7 +411,7 @@ def get_room_players(game_id):
         if people:
             result.append({
                 "pseudo": people[0]["pseudo"],
-                "score": link.get("score", 0)
+                "score": link.get("score") or 0
             })
 
     return result
