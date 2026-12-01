@@ -680,7 +680,7 @@ elif st.session_state.page == "solo_setup":
             "Nombre de questions",
             [5, 10, 15, 20]
         )
-c
+
 
 
 # ---------------- SOLO GAME -----------------------
