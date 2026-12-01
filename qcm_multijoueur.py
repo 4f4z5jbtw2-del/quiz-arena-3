@@ -662,6 +662,7 @@ if st.session_state.page == "home":
             navigate("ranking")
 
 
+
 # ---------------- SOLO SETUP ----------------------
 
 elif st.session_state.page == "solo_setup":
@@ -680,139 +681,34 @@ elif st.session_state.page == "solo_setup":
             "Nombre de questions",
             [5, 10, 15, 20]
         )
+
+        if st.button("🚀 COMMENCER LA PARTIE"):
+
+            questions = get_questions(category)
+
+            if not questions:
+                st.warning("Aucune question disponible.")
+
+            else:
+                random.shuffle(questions)
+
+                st.session_state.solo_questions = questions[:number]
+                st.session_state.solo_index = 0
+                st.session_state.solo_score = 0
+                st.session_state.solo_answered = False
+                st.session_state.solo_feedback = None
+                st.session_state.solo_points_earned = 0
+                st.session_state.solo_timeout = False
+                st.session_state.solo_started_at = None
+
+                navigate("solo_game")
+                st.rerun()
+
     except Exception as e:
         st.error(f"Erreur : {e}")
 
 
 # ---------------- SOLO GAME -----------------------
-
-elif st.session_state.page == "solo_game":
-
-    questions = st.session_state.solo_questions
-    index = st.session_state.solo_index
-
-    if index >= len(questions):
-
-        st.balloons()
-        st.markdown("## 🏁 PARTIE TERMINÉE !")
-
-        st.metric(
-            "TON SCORE",
-            st.session_state.solo_score
-        )
-
-        if st.button("RETOUR À L'ACCUEIL"):
-            navigate("home")
-
-    else:
-
-        q = questions[index]
-
-        st.progress((index + 1) / len(questions))
-
-        st.caption(
-            f"QUESTION {index + 1}/{len(questions)}"
-        )
-
-        st.markdown(f"## {q['question']}")
-
-        options = get_options(q)
-
-        if not st.session_state.solo_answered:
-
-            if st.session_state.solo_started_at is None:
-                st.session_state.solo_started_at = time.time()
-
-            elapsed, remaining = show_timer(
-                st.session_state.solo_started_at,
-                f"solo_timer_{index}"
-            )
-
-            if remaining <= 0:
-                st.session_state.solo_answered = True
-                st.session_state.solo_feedback = False
-                st.session_state.solo_timeout = True
-                st.session_state.solo_points_earned = 0
-                st.rerun()
-
-            choice = st.radio(
-                "Choisis ta réponse :",
-                options,
-                index=None,
-                key=f"solo_{index}"
-            )
-
-            if st.button("VALIDER MA RÉPONSE"):
-
-                elapsed = (
-                    time.time()
-                    - st.session_state.solo_started_at
-                )
-
-                if choice is None:
-                    st.warning("Choisis une réponse.")
-
-                elif elapsed >= TIME_LIMIT:
-
-                    st.session_state.solo_answered = True
-                    st.session_state.solo_feedback = False
-                    st.session_state.solo_timeout = True
-                    st.session_state.solo_points_earned = 0
-                    st.rerun()
-
-                else:
-
-                    answer = options.index(choice)
-
-                    correct = (
-                        answer == int(q["correct_index"])
-                    )
-
-                    points = (
-                        calculate_points(elapsed)
-                        if correct else 0
-                    )
-
-                    if correct:
-                        st.session_state.solo_score += points
-
-                    st.session_state.solo_feedback = correct
-                    st.session_state.solo_answered = True
-                    st.session_state.solo_points_earned = points
-                    st.session_state.solo_timeout = False
-
-                    st.rerun()
-
-        else:
-
-            if st.session_state.solo_timeout:
-                st.error("⏰ TEMPS ÉCOULÉ ! 0 POINTS")
-
-            elif st.session_state.solo_feedback:
-                st.success(
-                    f"Bonne réponse ! +{st.session_state.solo_points_earned} points"
-                )
-
-            else:
-                st.error("Mauvaise réponse. 0 point.")
-
-            if q.get("explanation"):
-                st.info(q["explanation"])
-
-            if st.button("QUESTION SUIVANTE"):
-
-                st.session_state.solo_index += 1
-                st.session_state.solo_answered = False
-                st.session_state.solo_feedback = None
-                st.session_state.solo_points_earned = 0
-                st.session_state.solo_timeout = False
-                st.session_state.solo_started_at = time.time()
-
-                st.rerun()
-
-    if st.button("QUITTER"):
-        st.session_state.solo_started_at = None
-        navigate("home")
 
 
 # ---------------- MULTIPLAYER MENU -----------------
