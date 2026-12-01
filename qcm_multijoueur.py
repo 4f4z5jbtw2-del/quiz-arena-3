@@ -745,7 +745,7 @@ elif st.session_state.page == "solo_game":
             st.session_state.solo_answered = False
             st.session_state.solo_feedback = None
 
-if index >= len(questions):
+        if index >= len(questions):
 
             st.markdown("## 🏆 PARTIE TERMINÉE")
 
@@ -766,42 +766,8 @@ if index >= len(questions):
                 st.session_state.page = "home"
                 st.rerun()
 
-else:
+        else:
 
-            question = questions[index]
-
-            options = get_options(question)
-
-            st.progress((index + 1) / len(questions))
-
-            st.write(
-                f"QUESTION {index + 1} / {len(questions)}"
-            )
-
-            st.markdown("---")
-
-            st.subheader(
-                question.get("question", "Question introuvable")
-            )
-
-
-
-            st.markdown("## 🏆 PARTIE TERMINÉE")
-
-            st.metric(
-                "SCORE FINAL",
-                f"{st.session_state.solo_score} points"
-            )
-
-            st.write(
-                f"Questions terminées : {len(questions)}"
-            )
-
-            if st.button("REJOUER"):
-                st.session_state.page = "solo_setup"
-                st.rerun()
-
-else:
             question = questions[index]
 
             options = get_options(question)
