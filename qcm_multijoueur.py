@@ -748,6 +748,27 @@ elif st.session_state.page == "solo_game":
         # FIN DE PARTIE
         if index >= len(questions):
 
+    st.markdown("## 🏆 PARTIE TERMINÉE")
+
+    st.metric(
+        "SCORE FINAL",
+        f"{st.session_state.solo_score} points"
+    )
+
+    st.write(f"Questions terminées : {len(questions)}")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        if st.button("🔄 REJOUER", use_container_width=True):
+            st.session_state.page = "solo_setup"
+            st.rerun()
+
+    with col2:
+        if st.button("🏠 RETOUR À L'ACCUEIL", use_container_width=True):
+            navigate("home")
+
+
             st.markdown("## 🏆 PARTIE TERMINÉE")
 
             st.metric(
