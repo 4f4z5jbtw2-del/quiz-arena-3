@@ -520,7 +520,7 @@ def show_leaderboard():
 
     try:
         links = db_get("game_players", {
-            "select": "*",
+            "select": "player_id,score",
             "limit": "500"
         })
 
@@ -528,9 +528,9 @@ def show_leaderboard():
 
         for link in links:
             pid = link["player_id"]
-            scores[pid] = (
-    scores.get(pid, 0) + int(link.get("score") or 0)
-)
+            score = int(link.get("score") or 0)
+
+            scores[pid] = scores.get(pid, 0) + score
 
         ranking = sorted(
             scores.items(),
@@ -570,6 +570,8 @@ def show_leaderboard():
 
     except Exception as e:
         st.error(f"Classement indisponible : {e}")
+
+
 
 
 # ==================================================
