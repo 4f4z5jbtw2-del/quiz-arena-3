@@ -47,11 +47,11 @@ def db_get(table, params=None):
         f"{API}/{table}",
         headers=HEADERS,
         params=params or {},
-        timeout=15
+        timeout=20
     )
     if not r.ok:
-        raise Exception(r.text)
-    return r.json()
+        raise Exception(f"GET {table}: {r.status_code} — {r.text}")
+    return r.json() if r.text else []
 
 
 def db_post(table, data):
@@ -59,11 +59,11 @@ def db_post(table, data):
         f"{API}/{table}",
         headers=HEADERS,
         json=data,
-        timeout=15
+        timeout=20
     )
     if not r.ok:
-        raise Exception(r.text)
-    return r.json()
+        raise Exception(f"POST {table}: {r.status_code} — {r.text}")
+    return r.json() if r.text else []
 
 
 def db_patch(table, params, data):
@@ -72,11 +72,11 @@ def db_patch(table, params, data):
         headers=HEADERS,
         params=params,
         json=data,
-        timeout=15
+        timeout=20
     )
     if not r.ok:
-        raise Exception(r.text)
-    return r.json()
+        raise Exception(f"PATCH {table}: {r.status_code} — {r.text}")
+    return r.json() if r.text else []
 
 
 # ---------------- TIMER SYSTEM ---------------------
@@ -99,7 +99,7 @@ def calculate_points(elapsed):
 
 def show_timer(start_time, key):
     st_autorefresh(
-        interval=250,
+        interval=500,
         key=key
     )
 
@@ -256,8 +256,16 @@ def login(pseudo):
                 {"pseudo": pseudo}
             )
 
+            # Some PostgREST configurations do not return inserted rows.
+            # Re-read by pseudo so the login does not silently fail.
             if not result:
-                st.error("Création du joueur impossible.")
+                result = db_get("players", {
+                    "pseudo": f"eq.{pseudo}",
+                    "limit": "1"
+                })
+
+            if not result:
+                st.error("Création du joueur impossible : Supabase n'a retourné aucun joueur.")
                 return
 
             st.session_state.player = result[0]
@@ -277,6 +285,7 @@ def login(pseudo):
 def get_questions(category="Toutes"):
     params = {
         "select": "*",
+        "order": "id.asc",
         "limit": "500"
     }
 
@@ -545,11 +554,14 @@ def show_leaderboard():
         })
 
         player_names = {str(p["id"]): p["pseudo"] for p in players}
-        scores = {}
+        # Start with all registered users at zero. Then add every room score.
+        # This keeps newly registered players visible before their first match.
+        scores = {pid: 0 for pid in player_names}
 
         for link in links:
             pid = str(link["player_id"])
-            scores[pid] = scores.get(pid, 0) + int(link.get("score") or 0)
+            if pid in scores:
+                scores[pid] += int(link.get("score") or 0)
 
         ranking = sorted(
             scores.items(),
@@ -1001,8 +1013,9 @@ elif st.session_state.page == "multiplayer":
         try:
             all_questions = get_questions()
 
-            # Same question order for all players in the room.
-            rng = random.Random(game["code"])
+            # get_questions() is ordered by id, so every client shuffles the
+            # exact same source list with the same room seed.
+            rng = random.Random(str(game["code"]))
             rng.shuffle(all_questions)
 
             questions = all_questions[:10]
@@ -1115,12 +1128,16 @@ elif st.session_state.page == "multiplayer":
                         st.rerun()
 
                     options = get_options(q)
+                    if not options:
+                        st.error("Cette question ne contient aucune proposition de réponse.")
+                        st.stop()
 
                     choice = st.radio(
                         "Ta réponse :",
                         options,
                         index=None,
-                        key=f"multi_{game['id']}_{q['id']}"
+                        key=f"multi_{game['id']}_{player['id']}_{q['id']}",
+                        horizontal=False
                     )
 
                     if st.button("VALIDER MA RÉPONSE"):
