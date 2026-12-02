@@ -144,193 +144,60 @@ def show_timer(start_time, key):
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800;900&display=swap');
-
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;800;900&family=Rajdhani:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800;900&display=swap');
 :root {
-    --nx-bg: #050816;
-    --nx-panel: rgba(13, 22, 48, .82);
-    --nx-line: rgba(90, 220, 255, .24);
-    --nx-cyan: #50eaff;
-    --nx-blue: #527bff;
-    --nx-violet: #a56bff;
-    --nx-text: #edf7ff;
-    --nx-muted: #9db1d0;
+  --stone:#171713; --stone2:#24231d; --ember:#ff8a24; --gold:#ffd36b;
+  --jade:#65f0b2; --violet:#c38cff; --text:#f4f0e5; --muted:#b7b09e;
+  --edge:rgba(255,190,92,.24);
 }
-
 .stApp {
-    background:
-        radial-gradient(ellipse at 12% 8%, rgba(76, 35, 155, .30), transparent 34%),
-        radial-gradient(ellipse at 88% 14%, rgba(0, 174, 220, .20), transparent 32%),
-        radial-gradient(ellipse at 50% 100%, rgba(47, 65, 160, .17), transparent 40%),
-        linear-gradient(135deg, #050816 0%, #080d20 48%, #050816 100%);
-    color: var(--nx-text);
-    font-family: Inter, sans-serif;
+  color:var(--text); font-family:Rajdhani,Inter,sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 110%,rgba(255,91,20,.18),transparent 42%),
+    radial-gradient(ellipse at 5% 38%,rgba(81,160,119,.13),transparent 30%),
+    radial-gradient(ellipse at 95% 15%,rgba(157,93,255,.12),transparent 32%),
+    repeating-linear-gradient(168deg,rgba(255,255,255,.012) 0 2px,transparent 2px 9px),
+    linear-gradient(145deg,#090a09 0%,#1b1b16 48%,#10110f 100%);
 }
-
-.stApp:before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    opacity: .14;
-    background-image:
-        linear-gradient(rgba(80,234,255,.10) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(80,234,255,.10) 1px, transparent 1px);
-    background-size: 44px 44px;
-    mask-image: linear-gradient(to bottom, black, transparent 88%);
-    z-index: 0;
-}
-
-.block-container {
-    max-width: 1280px;
-    padding-top: 1.8rem;
-    padding-bottom: 3rem;
-}
-
-.hero {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-    background:
-        linear-gradient(115deg, rgba(23, 24, 73, .96), rgba(8, 67, 102, .90) 55%, rgba(53, 24, 105, .94));
-    border: 1px solid rgba(80,234,255,.48);
-    border-radius: 26px;
-    padding: 38px 22px 34px;
-    text-align: center;
-    margin: 4px 0 28px;
-    box-shadow: 0 0 34px rgba(48, 174, 255, .14), inset 0 0 35px rgba(91, 107, 255, .12);
-}
-
-.hero:before, .hero:after {
-    content: "";
-    position: absolute;
-    height: 1px;
-    width: 42%;
-    background: linear-gradient(90deg, transparent, var(--nx-cyan), transparent);
-    left: 29%;
-    z-index: -1;
-}
-.hero:before { top: 14px; }
-.hero:after { bottom: 14px; }
-
-.hero h1 {
-    font-family: Orbitron, Inter, sans-serif;
-    font-size: clamp(42px, 7vw, 72px);
-    line-height: 1.1;
-    font-weight: 900;
-    letter-spacing: .16em;
-    margin: 0;
-    background: linear-gradient(90deg, #ffffff 5%, #68efff 45%, #b99aff 85%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 0 18px rgba(80,234,255,.22));
-}
-
-.hero p {
-    color: #d7edff !important;
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: .24em;
-    margin: 14px 0 0;
-}
-
-.panel {
-    position: relative;
-    background: linear-gradient(145deg, rgba(18, 30, 62, .92), rgba(9, 17, 39, .92));
-    border: 1px solid var(--nx-line);
-    padding: 22px;
-    border-radius: 18px;
-    margin-bottom: 15px;
-    box-shadow: 0 12px 30px rgba(0,0,0,.18), inset 0 1px rgba(255,255,255,.035);
-    transition: border-color .2s ease, transform .2s ease, box-shadow .2s ease;
-}
-.panel:hover {
-    border-color: rgba(80,234,255,.65);
-    transform: translateY(-2px);
-    box-shadow: 0 12px 32px rgba(0, 170, 255, .12);
-}
-
-h1, h2, h3, h4, p, label, .stMarkdown, .stCaption {
-    color: var(--nx-text);
-}
-h1, h2, h3 {
-    font-family: Orbitron, Inter, sans-serif !important;
-    letter-spacing: .025em;
-}
-[data-testid="stMetric"] {
-    background: linear-gradient(145deg, rgba(19,31,66,.95), rgba(8,17,40,.95));
-    border: 1px solid var(--nx-line);
-    border-radius: 16px;
-    padding: 16px 18px;
-    box-shadow: inset 0 0 20px rgba(80,234,255,.035);
-}
-[data-testid="stMetricValue"] {
-    color: var(--nx-cyan) !important;
-    font-family: Orbitron, Inter, sans-serif;
-}
-div.stButton > button {
-    width: 100%;
-    min-height: 46px;
-    border: 1px solid rgba(80,234,255,.35);
-    border-radius: 12px;
-    color: #f5fbff;
-    font-weight: 800;
-    letter-spacing: .055em;
-    background: linear-gradient(105deg, #315bdc 0%, #6245c8 52%, #087eaa 100%);
-    box-shadow: 0 5px 18px rgba(42, 116, 255, .18), inset 0 1px rgba(255,255,255,.16);
-    transition: all .18s ease;
-}
-div.stButton > button:hover {
-    color: #ffffff;
-    border-color: var(--nx-cyan);
-    box-shadow: 0 0 0 1px rgba(80,234,255,.18), 0 0 24px rgba(80,234,255,.22);
-    transform: translateY(-1px);
-}
-div.stButton > button:active { transform: translateY(1px); }
-
-.stTextInput input, .stNumberInput input {
-    background: rgba(8, 16, 38, .9) !important;
-    color: white !important;
-    border: 1px solid rgba(80,234,255,.28) !important;
-    border-radius: 11px !important;
-}
-.stRadio [role="radiogroup"] {
-    gap: 10px;
-}
-.stRadio [role="radio"] {
-    background: rgba(15, 27, 57, .78);
-    border: 1px solid rgba(80,234,255,.16);
-    border-radius: 12px;
-    padding: 10px 13px;
-}
-.stRadio [role="radio"]:hover {
-    border-color: rgba(80,234,255,.65);
-}
-.stProgress > div > div > div > div {
-    background: linear-gradient(90deg, var(--nx-blue), var(--nx-cyan), var(--nx-violet));
-}
-hr {
-    border-color: rgba(80,234,255,.18);
-}
-.code {
-    background: linear-gradient(120deg, rgba(8,42,68,.95), rgba(35,24,81,.95));
-    border: 1px dashed var(--nx-cyan);
-    border-radius: 16px;
-    padding: 20px;
-    font-family: Orbitron, Inter, sans-serif;
-    font-size: 36px;
-    font-weight: 900;
-    color: var(--nx-cyan);
-    text-align: center;
-    letter-spacing: 8px;
-    text-shadow: 0 0 18px rgba(80,234,255,.45);
-    box-shadow: inset 0 0 24px rgba(80,234,255,.07), 0 0 24px rgba(80,234,255,.08);
-}
-[data-testid="stAlert"] {
-    border-radius: 13px;
-    border: 1px solid rgba(80,234,255,.20);
-}
-footer { visibility: hidden; }
+.stApp:before {content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+ background:radial-gradient(ellipse at 0% 0%,#4b3822 0,transparent 25%),radial-gradient(ellipse at 100% 100%,#34204b 0,transparent 28%);}
+.block-container {max-width:1320px;padding-top:1.35rem;padding-bottom:3rem;}
+.hero {position:relative;isolation:isolate;overflow:hidden;text-align:center;margin:5px 0 28px;
+ padding:48px 24px 42px;border:1px solid rgba(255,179,73,.48);border-radius:26px;
+ background:radial-gradient(ellipse at 50% 120%,rgba(255,111,25,.32),transparent 45%),
+ linear-gradient(115deg,rgba(24,25,20,.97),rgba(47,37,23,.95) 48%,rgba(25,20,35,.97));
+ box-shadow:0 18px 55px #0009,inset 0 0 55px #ff9a2520;}
+.hero:before {content:"";position:absolute;inset:0;z-index:-1;opacity:.5;
+ background:repeating-linear-gradient(115deg,transparent 0 34px,rgba(255,190,100,.045) 35px 37px,transparent 38px 72px),
+ radial-gradient(ellipse at 10% 0%,#76604455,transparent 35%),radial-gradient(ellipse at 90% 100%,#5a3b7255,transparent 36%);}
+.hero:after {content:"✦     ◈     ✧     ◈     ✦";position:absolute;bottom:9px;left:0;right:0;color:#ffbd5b88;letter-spacing:1.3em;font-size:12px;}
+.hero h1 {font-family:Orbitron,sans-serif;font-size:clamp(42px,7vw,78px);font-weight:900;letter-spacing:.22em;margin:0;
+ color:#ffe5a7;text-shadow:0 0 9px #ff9e38,0 0 30px #ff6d2480,0 4px 0 #63391d;}
+.hero p {color:#d8c8a9!important;font-size:14px;font-weight:700;letter-spacing:.28em;margin:12px 0 10px;}
+.panel {position:relative;overflow:hidden;background:linear-gradient(145deg,rgba(48,46,36,.94),rgba(21,23,20,.97));
+ border:1px solid rgba(255,190,92,.22);border-radius:18px;padding:23px;margin-bottom:16px;
+ box-shadow:0 14px 32px #0006,inset 0 1px #ffffff12,inset 0 0 24px #ffb84a08;transition:.2s ease;}
+.panel:before {content:"";position:absolute;top:0;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,#ffd27b99,transparent);}
+.panel:hover {transform:translateY(-3px);border-color:#ffb44d88;box-shadow:0 18px 38px #0008,0 0 22px #ff9b2820;}
+h1,h2,h3,h4 {font-family:Orbitron,Inter,sans-serif!important;letter-spacing:.035em;color:#ffe7b5!important;}
+p,label,.stMarkdown,.stCaption {color:var(--text);}
+[data-testid="stMetric"] {background:linear-gradient(145deg,#353126,#1b1d19);border:1px solid #ffc66b44;border-radius:16px;padding:16px;}
+[data-testid="stMetricValue"] {color:var(--gold)!important;font-family:Orbitron,sans-serif;}
+div.stButton>button {width:100%;min-height:48px;border:1px solid #ffc16a66;border-radius:11px;color:#fff4db;font-weight:900;letter-spacing:.09em;
+ background:linear-gradient(110deg,#8c431d,#bd681f 48%,#60432c);box-shadow:0 6px 20px #0007,inset 0 1px #ffffff30;transition:.18s ease;}
+div.stButton>button:hover {border-color:#ffe0a0;color:white;box-shadow:0 0 0 1px #ffc66b55,0 0 26px #ff8c2c55;transform:translateY(-2px);}
+.stTextInput input,.stNumberInput input {background:#171a16!important;color:#fff4db!important;border:1px solid #ffc16a55!important;border-radius:10px!important;}
+.stRadio [role="radiogroup"] {gap:10px;}
+.stRadio [role="radio"] {background:linear-gradient(110deg,#292a22,#1a1d19);border:1px solid #e6b96b33;border-radius:12px;padding:11px 14px;}
+.stRadio [role="radio"]:hover {border-color:#ffc66b;}
+.stProgress>div>div>div>div {background:linear-gradient(90deg,#65f0b2,#ffd36b,#ff792e);}
+hr {border-color:#e6b96b30;}
+.code {background:radial-gradient(ellipse at 50% 100%,#ff8b2a25,transparent 60%),linear-gradient(120deg,#29271e,#171a17);
+ border:1px solid #ffd36b88;border-radius:16px;padding:20px;font-family:Orbitron,sans-serif;font-size:36px;font-weight:900;
+ color:#ffe2a0;text-align:center;letter-spacing:8px;text-shadow:0 0 18px #ff9d3c88;box-shadow:inset 0 0 30px #ffb84a12,0 0 22px #ff9d3c18;}
+[data-testid="stAlert"] {border-radius:13px;border:1px solid #ffc66b44;}
+[data-testid="stSidebar"] {background:#11130f;}
+footer {visibility:hidden;}
 </style>
 """, unsafe_allow_html=True)
 
@@ -534,37 +401,55 @@ def get_room_players(game_id):
 
 def refresh_game():
     game = st.session_state.game
+    if not game:
+        return None
 
     games = db_get("games", {
         "id": f"eq.{game['id']}",
         "limit": "1"
     })
 
-    if games:
-        st.session_state.game = games[0]
+    if not games:
+        raise Exception("La salle n'existe plus dans Supabase.")
+
+    st.session_state.game = games[0]
+    return games[0]
 
 
 def start_game():
-    game = st.session_state.game
-
-    questions = get_questions()
-
-    if not questions:
-        st.error("Aucune question disponible.")
+    game = refresh_game()
+    if not game:
+        st.error("Salle introuvable.")
         return
 
-    db_patch("games", {
+    if str(game.get("host_id")) != str(st.session_state.player["id"]):
+        st.error("Seul l'hôte peut lancer la partie.")
+        return
+
+    questions = get_questions()
+    if not questions:
+        st.error("Aucune question disponible dans la base.")
+        return
+
+    updated = db_patch("games", {
         "id": f"eq.{game['id']}"
     }, {"status": "playing"})
 
-    st.session_state.game = {
-        **game,
-        "status": "playing"
-    }
+    # Ne jamais démarrer uniquement dans la session locale :
+    # on vérifie que le changement est réellement enregistré en base.
+    confirmed = db_get("games", {
+        "id": f"eq.{game['id']}",
+        "select": "id,status,code,host_id",
+        "limit": "1"
+    })
+    if not confirmed or confirmed[0].get("status") != "playing":
+        raise Exception(
+            "Supabase n'a pas confirmé le démarrage. Vérifie les politiques RLS UPDATE de la table games."
+        )
 
+    st.session_state.game = confirmed[0]
     st.session_state.multi_timer_question = None
     st.session_state.multi_started_at = None
-
     navigate("multiplayer")
 
 
@@ -1021,8 +906,16 @@ elif st.session_state.page == "multi":
 
 elif st.session_state.page == "lobby":
 
+    # Actualisation automatique : tous les joueurs détectent le lancement
+    # sans devoir cliquer sur « Actualiser ».
+    st_autorefresh(interval=1500, key=f"lobby_poll_{st.session_state.game['id']}")
     refresh_game()
     game = st.session_state.game
+
+    if game.get("status") == "playing":
+        st.session_state.multi_timer_question = None
+        st.session_state.multi_started_at = None
+        navigate("multiplayer")
 
     st.markdown("## 🎮 SALLE D'ATTENTE")
 
