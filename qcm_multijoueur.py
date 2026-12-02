@@ -1,1070 +1,1188 @@
+
 import streamlit as st
 import requests
 import random
 import string
-import json
 import time
-from datetime import datetime, timezone
+import uuid
+import json
 from streamlit_autorefresh import st_autorefresh
 
 # ============================================================
-# NEXORA // SECRET HEADQUARTERS
-# Streamlit + Supabase REST API
-# Compatible with the existing tables:
-# players, games, game_players, questions, game_answers
+# NEXORA 3.0 — SECRET HEADQUARTERS
+# Compatible con el SQL NEXORA que acabas de ejecutar.
+# Tablas: players, games, game_players, questions,
+#         game_answers, solo_answers
+# RPC: nexora_submit_solo, nexora_submit_multi
 # ============================================================
 
 st.set_page_config(
     page_title="NEXORA | Secret Headquarters",
-    page_icon="⚡",
+    page_icon="🛰️",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded"
 )
 
-# ------------------------- CONFIG ----------------------------
+# ---------------- CONFIGURACIÓN ----------------
 
 try:
     SUPABASE_URL = st.secrets["SUPABASE_URL"].strip().rstrip("/")
     SUPABASE_KEY = st.secrets["SUPABASE_KEY"].strip()
 except Exception:
-    st.error("Configuration Supabase introuvable. Vérifie SUPABASE_URL et SUPABASE_KEY dans Secrets.")
-    st.stop()
-
-if "/rest/v1" in SUPABASE_URL:
-    st.error("SUPABASE_URL doit être l'URL du projet, par exemple https://xxxx.supabase.co")
+    st.error("Faltan SUPABASE_URL y SUPABASE_KEY en los secretos de Streamlit.")
     st.stop()
 
 API = SUPABASE_URL + "/rest/v1"
+
 HEADERS = {
     "apikey": SUPABASE_KEY,
     "Authorization": "Bearer " + SUPABASE_KEY,
     "Content-Type": "application/json",
-    "Prefer": "return=representation",
+    "Prefer": "return=representation"
 }
 
 TIME_LIMIT = 15
 MULTI_QUESTION_COUNT = 10
-POLL_INTERVAL_MS = 500
 
 
-def _request(method, table, params=None, payload=None):
-    response = requests.request(
-        method,
-        f"{API}/{table}",
-        headers=HEADERS,
-        params=params or {},
-        json=payload,
-        timeout=20,
-    )
+# ---------------- BASE DE DATOS ----------------
+
+def check_response(response):
     if not response.ok:
-        raise RuntimeError(
-            f"Supabase {method} {table} ({response.status_code}): {response.text}"
-        )
-    return response.json() if response.text else []
+        raise Exception(response.text)
+    if response.text:
+        return response.json()
+    return None
 
 
 def db_get(table, params=None):
-    return _request("GET", table, params=params)
+    response = requests.get(
+        f"{API}/{table}",
+        headers=HEADERS,
+        params=params or {},
+        timeout=15
+    )
+    return check_response(response) or []
 
 
-def db_post(table, payload):
-    return _request("POST", table, payload=payload)
+def db_post(table, data):
+    response = requests.post(
+        f"{API}/{table}",
+        headers=HEADERS,
+        json=data,
+        timeout=15
+    )
+    return check_response(response) or []
 
 
-def db_patch(table, params, payload):
-    return _request("PATCH", table, params=params, payload=payload)
+def db_patch(table, params, data):
+    response = requests.patch(
+        f"{API}/{table}",
+        headers=HEADERS,
+        params=params,
+        json=data,
+        timeout=15
+    )
+    return check_response(response) or []
 
 
-# ------------------------- STYLE -----------------------------
+def db_rpc(function_name, payload):
+    response = requests.post(
+        f"{API}/rpc/{function_name}",
+        headers=HEADERS,
+        json=payload,
+        timeout=20
+    )
+    return check_response(response)
 
-st.markdown(
-    """
+
+# ---------------- DISEÑO ----------------
+
+st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;500;600;700;800;900&display=swap');
 
-:root {
-  --bg:#080b0e; --panel:#111820; --panel2:#151f28; --line:#293844;
-  --text:#e8edf0; --muted:#91a1ac; --amber:#e7a84b; --amber2:#ffc66e;
-  --cyan:#63d6df; --green:#77d6a4; --red:#e77b70;
-}
-html, body, [class*="css"] {font-family:Inter, sans-serif;}
 .stApp {
-  color:var(--text);
-  background:
-    radial-gradient(ellipse at 50% -18%, rgba(52,91,105,.24), transparent 44%),
-    radial-gradient(ellipse at 95% 78%, rgba(117,73,35,.12), transparent 30%),
-    linear-gradient(145deg,#070a0d 0%,#10171d 52%,#090d11 100%);
+    background:
+        radial-gradient(ellipse at 50% -15%, #263c4b 0%, transparent 42%),
+        radial-gradient(ellipse at 0% 50%, #172c35 0%, transparent 35%),
+        linear-gradient(145deg,#070d12,#0b141a 55%,#080d12);
+    color: #e8f0ed;
 }
-.stApp:before {
-  content:""; position:fixed; inset:0; pointer-events:none; z-index:0; opacity:.17;
-  background-image:linear-gradient(rgba(145,180,194,.08) 1px,transparent 1px),
-                   linear-gradient(90deg,rgba(145,180,194,.08) 1px,transparent 1px);
-  background-size:48px 48px;
-  mask-image:linear-gradient(to bottom,black,transparent 90%);
+
+[data-testid="stHeader"] {
+    background: transparent;
 }
-.block-container {max-width:1450px;padding-top:1.2rem;padding-bottom:3rem;}
-header[data-testid="stHeader"] {background:transparent;}
-footer {visibility:hidden;}
-#MainMenu {visibility:hidden;}
-h1,h2,h3 {font-family:'Barlow Condensed',sans-serif!important;letter-spacing:.055em;text-transform:uppercase;}
-h1 {font-size:clamp(2.6rem,6vw,5.6rem)!important;font-weight:900!important;}
-h2 {font-size:2rem!important;font-weight:800!important;}
-h3 {font-size:1.35rem!important;font-weight:700!important;}
-p, label, .stMarkdown {color:var(--text);}
-small,.stCaption {color:var(--muted)!important;}
-hr {border-color:#293844;}
-[data-testid="stMetric"] {
-  background:linear-gradient(145deg,#17232b,#0e151b);
-  border:1px solid #344550;border-radius:12px;padding:15px;
+
+.block-container {
+    max-width: 1250px;
+    padding-top: 2rem;
+    padding-bottom: 4rem;
 }
-[data-testid="stMetricLabel"] {color:#9eafb8!important;}
-[data-testid="stMetricValue"] {color:var(--amber2)!important;font-family:'DM Mono',monospace;}
-.stTextInput input,.stNumberInput input {
-  background:#0b1116!important;color:#edf4f6!important;
-  border:1px solid #40515c!important;border-radius:7px!important;
+
+h1,h2,h3,h4,p,label,span {
+    color: #e8f0ed;
 }
-.stTextInput input:focus {border-color:var(--cyan)!important;box-shadow:0 0 0 1px #63d6df55!important;}
-div.stButton>button {
-  min-height:46px;width:100%;border-radius:7px;
-  border:1px solid #8e6938;color:#fff4df;font-weight:800;
-  letter-spacing:.075em;text-transform:uppercase;
-  background:linear-gradient(105deg,#8b5a27,#bd813a 52%,#79532c);
-  box-shadow:0 5px 18px #0007,inset 0 1px #ffffff30;
-  transition:all .16s ease;
+
+h1,h2,h3 {
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 700;
 }
-div.stButton>button:hover {
-  border-color:#ffd28a;color:white;transform:translateY(-1px);
-  box-shadow:0 0 0 1px #e7a84b44,0 8px 24px #0009;
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg,#101c22,#091116);
+    border-right: 1px solid #293d42;
 }
-div.stButton>button:disabled {opacity:.45;}
-.stRadio [role="radiogroup"] {gap:9px;}
-.stRadio [role="radio"] {
-  background:#101920;border:1px solid #344550;border-radius:8px;
-  padding:12px 14px;transition:border-color .15s ease;
+
+[data-testid="stSidebar"] * {
+    color: #dce8e2;
 }
-.stRadio [role="radio"]:hover {border-color:var(--cyan);}
-.stProgress>div>div>div>div {background:linear-gradient(90deg,#63d6df,#e7a84b);}
-[data-testid="stAlert"] {border-radius:8px;}
-[data-testid="stSidebar"] {background:#0b1116;}
-div[data-testid="stExpander"] {border:1px solid #344550;border-radius:9px;}
-.hq-topline {
- display:flex;justify-content:space-between;align-items:center;gap:12px;
- border-top:1px solid #43515a;border-bottom:1px solid #43515a;
- padding:9px 2px;margin:4px 0 18px;color:#91a1ac;
- font-family:'DM Mono',monospace;font-size:10px;letter-spacing:.16em;
+
+.nexora-hero {
+    position: relative;
+    overflow: hidden;
+    padding: 38px 35px;
+    border: 1px solid #52675b;
+    border-radius: 20px;
+    background:
+        linear-gradient(110deg,rgba(13,25,28,.98),rgba(22,39,39,.94)),
+        #101c20;
+    box-shadow: 0 15px 55px #0008;
+    margin-bottom: 24px;
 }
-.hq-brand {font-family:'Barlow Condensed',sans-serif;font-size:19px;font-weight:900;letter-spacing:.22em;color:#f0c17a;}
-.hero {
- position:relative;overflow:hidden;border:1px solid #59636a;border-radius:12px;
- min-height:300px;padding:42px 38px;margin:8px 0 24px;
- background:
-  linear-gradient(90deg,rgba(5,9,12,.96) 0%,rgba(7,13,17,.83) 53%,rgba(8,13,17,.38) 100%),
-  repeating-linear-gradient(90deg,transparent 0 68px,rgba(210,225,230,.045) 69px 70px),
-  radial-gradient(ellipse at 78% 40%,#31505a 0%,#182a32 25%,#10171c 62%,#080c10 100%);
- box-shadow:0 22px 65px #0009,inset 0 0 65px #0008;
+
+.nexora-hero:after {
+    content: "";
+    position: absolute;
+    right: -80px;
+    top: -150px;
+    width: 400px;
+    height: 400px;
+    border: 1px solid #b68b4c33;
+    border-radius: 50%;
+    box-shadow: 0 0 0 35px #b68b4c0c,
+                0 0 0 75px #b68b4c08;
 }
-.hero:before {
- content:"";position:absolute;right:5%;top:12%;width:250px;height:250px;border-radius:50%;
- border:1px solid #9eb4bb33;box-shadow:0 0 0 22px #9eb4bb08,0 0 0 50px #9eb4bb06,0 0 65px #63d6df18;
+
+.nexora-kicker {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: #c39b61;
+    font-weight: 700;
 }
-.hero:after {
- content:"";position:absolute;right:calc(5% + 124px);top:calc(12% + 124px);
- width:2px;height:2px;border-radius:50%;background:#c9e6e9;box-shadow:0 0 18px 8px #63d6df66;
+
+.nexora-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(32px,5vw,58px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #f0eee3;
+    margin: 15px 0 8px 0;
+    text-shadow: 0 0 25px #c39b6133;
 }
-.hero-kicker {font:11px 'DM Mono',monospace;letter-spacing:.28em;color:#a6bac2;}
-.hero h1 {margin:12px 0 0!important;color:#f3d6a5!important;text-shadow:0 4px 24px #000;font-size:clamp(54px,8vw,100px)!important;letter-spacing:.17em!important;}
-.hero-sub {font:600 12px 'DM Mono',monospace;letter-spacing:.23em;color:#b5c3c8;margin-top:4px;}
-.hero-copy {max-width:560px;color:#b5c1c5;font-size:14px;line-height:1.7;margin-top:22px;}
+
+.nexora-subtitle {
+    color: #a9bbb3;
+    font-family: 'Rajdhani',sans-serif;
+    font-size: 19px;
+    letter-spacing: 1px;
+}
+
 .panel {
- background:linear-gradient(145deg,rgba(24,35,43,.96),rgba(12,19,24,.98));
- border:1px solid #344650;border-radius:10px;padding:21px;margin-bottom:14px;
- box-shadow:0 13px 32px #0005,inset 0 1px #ffffff0a;
+    background: linear-gradient(145deg,#17252a,#101b20);
+    border: 1px solid #35494a;
+    border-radius: 15px;
+    padding: 22px;
+    margin-bottom: 14px;
+    box-shadow: 0 8px 24px #0004;
 }
-.panel-label {font:10px 'DM Mono',monospace;letter-spacing:.2em;color:#91a8b1;margin-bottom:9px;}
-.panel-title {font:800 25px 'Barlow Condensed',sans-serif;letter-spacing:.07em;color:#f1d4a3;}
-.panel-copy {font-size:13px;color:#9eafb8;line-height:1.65;margin-top:8px;}
-.status-dot {display:inline-block;width:7px;height:7px;border-radius:50%;background:#77d6a4;box-shadow:0 0 10px #77d6a4;margin-right:8px;}
-.codebox {
- background:linear-gradient(110deg,#17242c,#0a1116);border:1px solid #a87b42;
- border-radius:8px;padding:20px;text-align:center;color:#f2cb8c;
- font:900 40px 'DM Mono',monospace;letter-spacing:.32em;text-shadow:0 0 18px #e7a84b44;
+
+.panel-gold {
+    border-color: #927344;
+    background: linear-gradient(145deg,#29251c,#151d1e);
 }
-.hud {
- display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;
- background:#0c141a;border:1px solid #344650;border-radius:8px;padding:12px 15px;
- font:10px 'DM Mono',monospace;letter-spacing:.13em;color:#9eb0b8;
+
+.eyebrow {
+    color: #c39b61;
+    font-family: 'Orbitron',sans-serif;
+    font-size: 10px;
+    letter-spacing: 2px;
 }
-.hud strong {color:#eac48b;}
+
+.big-number {
+    font-family: 'Orbitron',sans-serif;
+    color: #e1bd7c;
+    font-size: 30px;
+    font-weight: 800;
+}
+
+.room-code {
+    font-family: 'Orbitron',sans-serif;
+    text-align: center;
+    font-size: 36px;
+    letter-spacing: 8px;
+    color: #e5c58b;
+    background: #111b1e;
+    border: 1px dashed #b18b52;
+    border-radius: 14px;
+    padding: 22px;
+}
+
 .question-box {
- border:1px solid #43545e;border-left:3px solid #e7a84b;
- background:linear-gradient(110deg,#17232b,#10171d);
- border-radius:8px;padding:22px;margin:15px 0;
+    background: linear-gradient(145deg,#1b2b30,#111c21);
+    border: 1px solid #64756a;
+    border-radius: 18px;
+    padding: 28px;
+    margin: 18px 0;
 }
-.question-box .q-label {font:10px 'DM Mono',monospace;color:#91a8b1;letter-spacing:.2em;margin-bottom:12px;}
-.question-box .q-text {font:700 clamp(20px,3vw,30px) 'Barlow Condensed',sans-serif;color:#f0e7d8;line-height:1.25;}
-.rank-row {
- display:flex;justify-content:space-between;align-items:center;gap:15px;
- border:1px solid #2c3d47;background:#111b22;border-radius:8px;padding:13px 17px;margin:8px 0;
+
+div.stButton > button {
+    width: 100%;
+    min-height: 46px;
+    border-radius: 10px;
+    border: 1px solid #89734f;
+    background: linear-gradient(100deg,#a17b43,#71562f);
+    color: #fff9ec;
+    font-family: 'Rajdhani',sans-serif;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    transition: .2s;
 }
-.rank-num {font:700 13px 'DM Mono',monospace;color:#e7b66c;min-width:30px;}
-.rank-name {font-weight:700;color:#e5ecee;}
-.rank-score {font:700 13px 'DM Mono',monospace;color:#75d7df;}
-.footerline {text-align:center;color:#60727c;font:10px 'DM Mono',monospace;letter-spacing:.25em;padding:22px 0 4px;}
-@media(max-width:700px){.hero{padding:30px 22px;min-height:260px}.hero:before{right:-100px;opacity:.5}.hero h1{letter-spacing:.1em!important}.codebox{font-size:29px;letter-spacing:.2em}}
+
+div.stButton > button:hover {
+    border-color: #e7c78b;
+    background: linear-gradient(100deg,#c09a5c,#8b693b);
+    color: white;
+    box-shadow: 0 0 18px #c39b6133;
+}
+
+div[data-testid="stMetric"] {
+    background: #142126;
+    border: 1px solid #3c5150;
+    border-radius: 13px;
+    padding: 16px;
+}
+
+div[data-testid="stMetricValue"] {
+    color: #e3c18a;
+    font-family: 'Orbitron',sans-serif;
+}
+
+.stProgress > div > div > div {
+    background-color: #b18b52;
+}
+
+[data-testid="stRadio"] label {
+    background: #17252a;
+    border: 1px solid #34494a;
+    padding: 10px 14px;
+    border-radius: 9px;
+    margin-bottom: 7px;
+}
+
+hr {
+    border-color: #34494a;
+}
+
+small {
+    color: #9fb0a8;
+}
+
+footer {
+    visibility: hidden;
+}
 </style>
-""",
-    unsafe_allow_html=True,
-)
+""", unsafe_allow_html=True)
 
 
-# ------------------------- SESSION ---------------------------
+def show_header():
+    st.markdown("""
+    <div class="nexora-hero">
+        <div class="nexora-kicker">CLASSIFIED NETWORK · ACCESS LEVEL 03</div>
+        <div class="nexora-title">NEXORA</div>
+        <div class="nexora-subtitle">
+            SECRET HEADQUARTERS · KNOWLEDGE OPERATIONS
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# ---------------- SESIÓN ----------------
 
 DEFAULTS = {
     "player": None,
-    "page": "home",
-    "game": None,
+    "game_id": None,
+    "mode": None,
     "solo_questions": [],
     "solo_index": 0,
     "solo_score": 0,
-    "solo_started_at": None,
-    "solo_answered": False,
+    "solo_started": None,
     "solo_feedback": None,
-    "solo_points": 0,
-    "multi_timer_question": None,
-    "multi_started_at": None,
-    "multi_feedback": None,
+    "solo_event": None,
+    "solo_saved": False,
+    "message": None
 }
+
 for key, value in DEFAULTS.items():
     if key not in st.session_state:
         st.session_state[key] = value
 
 
-def go(page):
-    st.session_state.page = page
-    st.rerun()
+def reset_game_session():
+    st.session_state.game_id = None
+    st.session_state.mode = None
+    st.session_state.solo_questions = []
+    st.session_state.solo_index = 0
+    st.session_state.solo_score = 0
+    st.session_state.solo_started = None
+    st.session_state.solo_feedback = None
+    st.session_state.solo_event = None
+    st.session_state.solo_saved = False
 
 
-def safe_rerun():
-    st.rerun()
-
-
-def hero_header():
-    st.markdown(
-        """
-        <div class="hq-topline">
-          <span class="hq-brand">NEXORA / HQ-01</span>
-          <span>SECURE NETWORK&nbsp;&nbsp; · &nbsp;&nbsp;ENCRYPTED SESSION</span>
-          <span><span class="status-dot"></span> SYSTEM ONLINE</span>
-        </div>
-        <div class="hero">
-          <div class="hero-kicker">CLASSIFIED FACILITY // ACCESS LEVEL 04</div>
-          <h1>NEXORA</h1>
-          <div class="hero-sub">KNOWLEDGE IS YOUR GREATEST WEAPON</div>
-          <div class="hero-copy">
-            Centre de commandement opérationnel. Entraîne-toi, rassemble ton équipe
-            et prends la tête du classement. Chaque seconde compte.
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def panel(label, title, copy):
-    st.markdown(
-        f"""
-        <div class="panel">
-          <div class="panel-label">{label}</div>
-          <div class="panel-title">{title}</div>
-          <div class="panel-copy">{copy}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def points_for(elapsed):
-    if elapsed <= 2:
-        return 1000
-    if elapsed <= 5:
-        return 800
-    if elapsed <= 8:
-        return 600
-    if elapsed <= 11:
-        return 400
-    return 200
-
-
-def render_timer(started_at, label="TIME REMAINING"):
-    elapsed = max(0.0, time.time() - float(started_at))
-    remaining = max(0.0, TIME_LIMIT - elapsed)
-    color = "#77d6a4" if remaining > 10 else "#e7b66c" if remaining > 5 else "#e77b70"
-    st.markdown(
-        f"""
-        <div style="background:#0b1319;border:1px solid #354953;border-radius:8px;padding:14px 18px;text-align:center">
-          <div style="font:10px 'DM Mono',monospace;letter-spacing:.2em;color:#94aab3">{label}</div>
-          <div style="font:800 39px 'DM Mono',monospace;color:{color};margin-top:5px">{remaining:04.1f}<span style="font-size:13px"> SEC</span></div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.progress(remaining / TIME_LIMIT)
-    return elapsed, remaining
-
-
-# ------------------------- PLAYER ----------------------------
+# ---------------- JUGADORES ----------------
 
 def login(pseudo):
     pseudo = pseudo.strip()
+
     if not pseudo:
-        st.warning("Entre un pseudo.")
+        st.warning("Introduce un nombre de jugador.")
         return
-    if len(pseudo) > 24:
-        st.warning("Le pseudo doit contenir 24 caractères maximum.")
+
+    if len(pseudo) > 20:
+        st.warning("El nombre no puede superar 20 caracteres.")
         return
+
     try:
-        found = db_get("players", {"pseudo": f"eq.{pseudo}", "limit": "1"})
-        if found:
-            st.session_state.player = found[0]
+        existing = db_get("players", {
+            "pseudo": f"eq.{pseudo}",
+            "limit": "1"
+        })
+
+        if existing:
+            player = existing[0]
         else:
             created = db_post("players", {"pseudo": pseudo})
             if not created:
-                created = db_get("players", {"pseudo": f"eq.{pseudo}", "limit": "1"})
-            if not created:
-                st.error("Supabase n'a pas retourné le joueur créé.")
-                return
-            st.session_state.player = created[0]
-        st.session_state.page = "home"
+                raise Exception("Supabase no ha devuelto el jugador.")
+            player = created[0]
+
+        st.session_state.player = player
         st.rerun()
-    except Exception as exc:
-        st.error(f"Connexion impossible : {exc}")
+
+    except Exception as e:
+        st.error(f"No se pudo entrar: {e}")
 
 
-def logout():
-    st.session_state.player = None
-    st.session_state.game = None
-    st.session_state.multi_timer_question = None
-    st.session_state.multi_started_at = None
-    st.session_state.page = "login"
-    st.rerun()
+# ---------------- PREGUNTAS ----------------
 
+def get_questions(category=None):
+    params = {
+        "select": "id,category,question,options,correct_index,explanation",
+        "limit": "1000",
+        "order": "id.asc"
+    }
 
-# ------------------------- QUESTIONS -------------------------
-
-def get_questions(category="Toutes"):
-    params = {"select": "*", "order": "id.asc", "limit": "1000"}
-    if category != "Toutes":
+    if category and category != "Toutes les catégories":
         params["category"] = f"eq.{category}"
+
     return db_get("questions", params)
-
-
-def get_categories():
-    rows = get_questions()
-    return sorted({row.get("category") for row in rows if row.get("category")})
 
 
 def get_options(question):
     options = question.get("options") or []
+
     if isinstance(options, str):
         options = json.loads(options)
-    if not isinstance(options, list):
-        raise ValueError("Le champ options doit être une liste JSON.")
-    return [str(option) for option in options]
+
+    return options
 
 
-def ordered_multi_questions(game):
-    # Every client derives the same deterministic question order from the room code.
+def get_categories():
+    rows = get_questions()
+    return sorted(set(
+        row["category"]
+        for row in rows
+        if row.get("category")
+    ))
+
+
+def prepare_multi_questions(game_id):
+    """
+    Tous les appareils créent exactement la même liste.
+    Aucun champ supplémentaire dans games n'est nécessaire.
+    """
     questions = get_questions()
-    rng = random.Random(str(game["code"]))
+
+    if not questions:
+        return []
+
+    questions = sorted(questions, key=lambda q: int(q["id"]))
+
+    rng = random.Random(str(game_id))
     rng.shuffle(questions)
-    return questions[:MULTI_QUESTION_COUNT]
+
+    return questions[:min(MULTI_QUESTION_COUNT, len(questions))]
 
 
-# ------------------------- ROOMS ------------------------------
+# ---------------- CLASSEMENT ----------------
 
-def create_game():
-    player = st.session_state.player
-    code = "".join(random.choices(string.ascii_uppercase + string.digits, k=6))
+def get_leaderboard():
+    return db_get("players", {
+        "select": "id,pseudo,total_score",
+        "order": "total_score.desc",
+        "limit": "50"
+    })
+
+
+def show_leaderboard():
+    st.markdown("## 🏆 CLASSEMENT MONDIAL")
+    st.caption("Classement calculé avec les points réellement enregistrés dans Supabase.")
+
     try:
-        created = db_post(
-            "games",
-            {"code": code, "host_id": player["id"], "status": "waiting"},
-        )
-        if not created:
-            raise RuntimeError("La salle n'a pas été retournée par Supabase.")
-        game = created[0]
-        db_post(
-            "game_players",
-            {"game_id": game["id"], "player_id": player["id"], "score": 0},
-        )
-        st.session_state.game = game
-        st.session_state.multi_timer_question = None
-        st.session_state.multi_started_at = None
-        go("lobby")
-    except Exception as exc:
-        st.error(f"Création de salle impossible : {exc}")
+        ranking = get_leaderboard()
+        ranking = [
+            p for p in ranking
+            if int(p.get("total_score") or 0) > 0
+        ]
 
-
-def join_game(code):
-    code = code.strip().upper()
-    if len(code) != 6:
-        st.warning("Le code doit contenir 6 caractères.")
-        return
-    try:
-        rows = db_get(
-            "games",
-            {"code": f"eq.{code}", "status": "eq.waiting", "limit": "1"},
-        )
-        if not rows:
-            st.error("Salle introuvable ou déjà lancée.")
+        if not ranking:
+            st.info("Le classement apparaîtra après les premières parties.")
             return
-        game = rows[0]
-        player = st.session_state.player
-        existing = db_get(
-            "game_players",
-            {
-                "game_id": f"eq.{game['id']}",
-                "player_id": f"eq.{player['id']}",
-                "limit": "1",
-            },
-        )
-        if not existing:
-            db_post(
-                "game_players",
-                {"game_id": game["id"], "player_id": player["id"], "score": 0},
-            )
-        st.session_state.game = game
-        st.session_state.multi_timer_question = None
-        st.session_state.multi_started_at = None
-        go("lobby")
-    except Exception as exc:
-        st.error(f"Impossible de rejoindre la salle : {exc}")
+
+        for position, player in enumerate(ranking, 1):
+            medals = {1: "🥇", 2: "🥈", 3: "🥉"}
+            medal = medals.get(position, f"#{position}")
+            score = int(player.get("total_score") or 0)
+
+            st.markdown(f"""
+            <div class="panel">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                    <div>
+                        <span style="color:#c39b61;font-size:21px">{medal}</span>
+                        <strong style="font-size:19px;margin-left:12px">
+                            {player.get("pseudo", "Joueur")}
+                        </strong>
+                    </div>
+                    <div class="big-number">{score:,} PTS</div>
+                </div>
+            </div>
+            """.replace(",", " "), unsafe_allow_html=True)
+
+    except Exception as e:
+        st.error(f"Classement indisponible : {e}")
 
 
-def refresh_game():
-    current = st.session_state.game
-    if not current:
-        return None
-    rows = db_get(
-        "games",
-        {"id": f"eq.{current['id']}", "limit": "1"},
+# ---------------- SOLO ----------------
+
+def submit_solo_answer(question, answer_index, elapsed):
+    player = st.session_state.player
+
+    if not st.session_state.solo_event:
+        st.session_state.solo_event = str(uuid.uuid4())
+
+    result = db_rpc("nexora_submit_solo", {
+        "p_event_id": st.session_state.solo_event,
+        "p_player_id": player["id"],
+        "p_question_id": str(question["id"]),
+        "p_answer_index": int(answer_index),
+        "p_elapsed_seconds": float(max(0, elapsed))
+    })
+
+    if isinstance(result, list) and result:
+        result = result[0]
+
+    if not isinstance(result, dict):
+        raise Exception(f"Réponse inattendue de Supabase : {result}")
+
+    points = int(result.get("points") or 0)
+    correct = bool(result.get("correct"))
+
+    st.session_state.solo_score += points
+
+    options = get_options(question)
+    correct_index = int(question["correct_index"])
+    good_answer = options[correct_index] if 0 <= correct_index < len(options) else "—"
+
+    selected = (
+        options[answer_index]
+        if 0 <= answer_index < len(options)
+        else "Temps écoulé"
     )
-    if not rows:
-        raise RuntimeError("Cette salle n'existe plus.")
-    st.session_state.game = rows[0]
-    return rows[0]
+
+    st.session_state.solo_feedback = {
+        "correct": correct,
+        "points": points,
+        "question": question.get("question", ""),
+        "selected": selected,
+        "good": good_answer,
+        "explanation": question.get("explanation") or ""
+    }
+
+    st.session_state.solo_event = None
 
 
-def get_room_players(game_id):
-    links = db_get(
-        "game_players",
-        {
-            "game_id": f"eq.{game_id}",
-            "select": "player_id,score",
-            "limit": "500",
-        },
+def start_solo(category, amount):
+    questions = get_questions(category)
+
+    if not questions:
+        st.error("Aucune question disponible dans cette catégorie.")
+        return
+
+    random.shuffle(questions)
+
+    st.session_state.solo_questions = questions[:amount]
+    st.session_state.solo_index = 0
+    st.session_state.solo_score = 0
+    st.session_state.solo_feedback = None
+    st.session_state.solo_event = None
+    st.session_state.solo_saved = False
+    st.session_state.solo_started = time.time()
+    st.session_state.mode = "solo"
+    st.rerun()
+
+
+def render_solo():
+    questions = st.session_state.solo_questions
+    index = st.session_state.solo_index
+
+    if index >= len(questions):
+        st.markdown("## 🏁 MISSION TERMINÉE")
+
+        st.metric("SCORE FINAL", f"{st.session_state.solo_score:,} PTS")
+
+        correct_count = 0
+        st.success("Tes réponses ont été enregistrées dans le classement global.")
+
+        st.markdown("### Rapport de mission")
+
+        if st.button("RETOUR AU QUARTIER GÉNÉRAL"):
+            reset_game_session()
+            st.rerun()
+
+        return
+
+    question = questions[index]
+    options = get_options(question)
+
+    if st.session_state.solo_feedback is not None:
+        feedback = st.session_state.solo_feedback
+
+        if feedback["correct"]:
+            st.success(f"Bonne réponse ! +{feedback['points']} points")
+        else:
+            st.error("Réponse incorrecte.")
+
+        st.markdown(f"**Ta réponse :** {feedback['selected']}")
+        st.markdown(f"**Bonne réponse :** {feedback['good']}")
+
+        if feedback["explanation"]:
+            st.info(feedback["explanation"])
+
+        st.metric("SCORE", f"{st.session_state.solo_score:,} PTS")
+
+        if st.button("QUESTION SUIVANTE"):
+            st.session_state.solo_feedback = None
+            st.session_state.solo_index += 1
+            st.session_state.solo_started = time.time()
+            st.rerun()
+
+        return
+
+    st_autorefresh(interval=500, key=f"solo_timer_{index}")
+
+    if st.session_state.solo_started is None:
+        st.session_state.solo_started = time.time()
+
+    elapsed = time.time() - st.session_state.solo_started
+    remaining = max(0, TIME_LIMIT - elapsed)
+
+    st.progress((index + 1) / len(questions),
+                text=f"MISSION SOLO · QUESTION {index + 1}/{len(questions)}")
+
+    st.markdown(f"""
+    <div class="question-box">
+        <div class="eyebrow">QUESTION DE MISSION</div>
+        <h2>{question.get("category") or "GÉNÉRAL"}</h2>
+        <h3>{question["question"]}</h3>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(f"### ⏱️ {remaining:04.1f} secondes restantes")
+    st.progress(remaining / TIME_LIMIT)
+
+    choice = st.radio(
+        "Sélectionne ta réponse :",
+        options,
+        index=None,
+        key=f"solo_choice_{index}"
     )
-    players = db_get("players", {"select": "id,pseudo", "limit": "2000"})
-    names = {str(row["id"]): row.get("pseudo", "Joueur") for row in players}
-    result = []
+
+    if remaining <= 0:
+        try:
+            submit_solo_answer(question, -1, TIME_LIMIT)
+            st.rerun()
+        except Exception as e:
+            st.error(f"Erreur d'enregistrement : {e}")
+        return
+
+    if st.button("VALIDER MA RÉPONSE"):
+        if choice is None:
+            st.warning("Sélectionne une réponse.")
+        else:
+            answer_index = options.index(choice)
+            try:
+                submit_solo_answer(question, answer_index, elapsed)
+                st.rerun()
+            except Exception as e:
+                st.error(f"Impossible d'enregistrer la réponse : {e}")
+
+
+# ---------------- MULTIJOUEUR ----------------
+
+def new_room_code():
+    return "".join(
+        random.choices(string.ascii_uppercase + string.digits, k=6)
+    )
+
+
+def create_room(player):
+    code = new_room_code()
+
+    games = db_post("games", {
+        "code": code,
+        "host_id": player["id"],
+        "status": "waiting"
+    })
+
+    if not games:
+        raise Exception("La salle n'a pas été créée.")
+
+    game = games[0]
+
+    db_post("game_players", {
+        "game_id": game["id"],
+        "player_id": player["id"],
+        "score": 0
+    })
+
+    return game
+
+
+def join_room(code, player):
+    code = code.strip().upper()
+
+    games = db_get("games", {
+        "code": f"eq.{code}",
+        "status": "eq.waiting",
+        "limit": "1"
+    })
+
+    if not games:
+        raise Exception("Salle introuvable ou déjà lancée.")
+
+    game = games[0]
+
+    existing = db_get("game_players", {
+        "game_id": f"eq.{game['id']}",
+        "player_id": f"eq.{player['id']}",
+        "limit": "1"
+    })
+
+    if not existing:
+        db_post("game_players", {
+            "game_id": game["id"],
+            "player_id": player["id"],
+            "score": 0
+        })
+
+    return game
+
+
+def get_game(game_id):
+    rows = db_get("games", {
+        "id": f"eq.{game_id}",
+        "limit": "1"
+    })
+    return rows[0] if rows else None
+
+
+def get_participants(game_id):
+    links = db_get("game_players", {
+        "game_id": f"eq.{game_id}",
+        "select": "player_id,score",
+        "limit": "100"
+    })
+
+    participants = []
+
     for link in links:
-        pid = str(link["player_id"])
-        if pid in names:
-            result.append(
-                {
-                    "id": pid,
-                    "pseudo": names[pid],
-                    "score": int(link.get("score") or 0),
-                }
-            )
+        people = db_get("players", {
+            "id": f"eq.{link['player_id']}",
+            "select": "id,pseudo",
+            "limit": "1"
+        })
+
+        if people:
+            participants.append({
+                "player_id": link["player_id"],
+                "pseudo": people[0]["pseudo"],
+                "score": int(link.get("score") or 0)
+            })
+
+    return participants
+
+
+def start_room(game, player):
+    if game["host_id"] != player["id"]:
+        raise Exception("Seul l'hôte peut lancer la partie.")
+
+    if game["status"] != "waiting":
+        return
+
+    questions = prepare_multi_questions(game["id"])
+
+    if not questions:
+        raise Exception("Aucune question disponible.")
+
+    db_patch("games", {
+        "id": f"eq.{game['id']}",
+        "status": "eq.waiting"
+    }, {
+        "status": "playing"
+    })
+
+    updated = get_game(game["id"])
+
+    if not updated or updated["status"] != "playing":
+        raise Exception("Supabase n'a pas confirmé le lancement.")
+
+
+def submit_multi_answer(game, player, question, answer_index, elapsed):
+    result = db_rpc("nexora_submit_multi", {
+        "p_game_id": game["id"],
+        "p_player_id": player["id"],
+        "p_question_id": str(question["id"]),
+        "p_answer_index": int(answer_index),
+        "p_elapsed_seconds": float(max(0, elapsed))
+    })
+
+    if isinstance(result, list) and result:
+        result = result[0]
+
+    if not isinstance(result, dict):
+        raise Exception(f"Réponse inattendue de Supabase : {result}")
+
     return result
 
 
-def start_game():
-    game = refresh_game()
+def get_multi_progress(game_id, participants, questions):
+    """
+    Une question est validée collectivement quand tous les joueurs
+    ont une réponse enregistrée pour cette question.
+    """
+    answers = db_get("game_answers", {
+        "game_id": f"eq.{game_id}",
+        "select": "player_id,question_id",
+        "limit": "5000"
+    })
+
+    answered = {
+        (str(row["player_id"]), str(row["question_id"]))
+        for row in answers
+    }
+
+    completed = 0
+
+    for question in questions:
+        qid = str(question["id"])
+
+        everyone_answered = all(
+            (str(p["player_id"]), qid) in answered
+            for p in participants
+        )
+
+        if everyone_answered:
+            completed += 1
+        else:
+            break
+
+    return completed, answered
+
+
+def render_multi():
+    game_id = st.session_state.game_id
+    player = st.session_state.player
+
+    st_autorefresh(
+        interval=1500,
+        key=f"multi_refresh_{game_id}"
+    )
+
+    game = get_game(game_id)
+
     if not game:
-        raise RuntimeError("Salle introuvable.")
-    if str(game.get("host_id")) != str(st.session_state.player["id"]):
-        raise RuntimeError("Seul l'hôte peut lancer la partie.")
-    if game.get("status") != "waiting":
-        if game.get("status") == "playing":
-            st.session_state.game = game
-            go("multiplayer")
-        raise RuntimeError("Cette salle n'est plus en attente.")
-    questions = get_questions()
-    if not questions:
-        raise RuntimeError("Aucune question disponible dans la base.")
-    if len(questions) < MULTI_QUESTION_COUNT:
-        st.warning(
-            f"Attention : seulement {len(questions)} questions sont disponibles. "
-            "La partie utilisera celles-ci."
-        )
-    db_patch("games", {"id": f"eq.{game['id']}"}, {"status": "playing"})
-    confirmed = db_get(
-        "games",
-        {
-            "id": f"eq.{game['id']}",
-            "select": "id,code,host_id,status",
-            "limit": "1",
-        },
-    )
-    if not confirmed or confirmed[0].get("status") != "playing":
-        raise RuntimeError(
-            "Le lancement n'est pas confirmé par Supabase. Vérifie les droits UPDATE sur games."
-        )
-    st.session_state.game = confirmed[0]
-    st.session_state.multi_timer_question = None
-    st.session_state.multi_started_at = None
-    go("multiplayer")
-
-
-def leave_room():
-    st.session_state.game = None
-    st.session_state.multi_timer_question = None
-    st.session_state.multi_started_at = None
-    go("multi")
-
-
-# ------------------------- ANSWERS ----------------------------
-
-def get_player_answers(game_id, player_id):
-    return db_get(
-        "game_answers",
-        {
-            "game_id": f"eq.{game_id}",
-            "player_id": f"eq.{player_id}",
-            "select": "question_id,answer_index",
-            "limit": "500",
-        },
-    )
-
-
-def record_multi_answer(game, player, question, answer_index, points):
-    # Avoid a second submission from the same browser/session.
-    existing = db_get(
-        "game_answers",
-        {
-            "game_id": f"eq.{game['id']}",
-            "player_id": f"eq.{player['id']}",
-            "question_id": f"eq.{question['id']}",
-            "limit": "1",
-        },
-    )
-    if existing:
-        return False, "Cette réponse a déjà été enregistrée."
-
-    # The answer row is written before the score update. If either operation
-    # fails, show the database error instead of silently advancing.
-    db_post(
-        "game_answers",
-        {
-            "game_id": game["id"],
-            "player_id": player["id"],
-            "question_id": question["id"],
-            "answer_index": int(answer_index),
-        },
-    )
-
-    correct = (
-        int(answer_index) >= 0
-        and int(answer_index) == int(question["correct_index"])
-    )
-    if correct and points > 0:
-        links = db_get(
-            "game_players",
-            {
-                "game_id": f"eq.{game['id']}",
-                "player_id": f"eq.{player['id']}",
-                "limit": "1",
-            },
-        )
-        if not links:
-            raise RuntimeError("Joueur absent de game_players.")
-        new_score = int(links[0].get("score") or 0) + int(points)
-        db_patch(
-            "game_players",
-            {
-                "game_id": f"eq.{game['id']}",
-                "player_id": f"eq.{player['id']}",
-            },
-            {"score": new_score},
-        )
-        check = db_get(
-            "game_players",
-            {
-                "game_id": f"eq.{game['id']}",
-                "player_id": f"eq.{player['id']}",
-                "select": "score",
-                "limit": "1",
-            },
-        )
-        if not check or int(check[0].get("score") or 0) != new_score:
-            raise RuntimeError("La mise à jour du score n'a pas été confirmée.")
-    return correct, "Réponse enregistrée."
-
-
-# ------------------------- RANKING -----------------------------
-
-def show_leaderboard():
-    st.markdown("## GLOBAL OPERATIONS RANKING")
-    st.caption("Classement calculé à partir des scores enregistrés dans les salles.")
-    links = db_get("game_players", {"select": "player_id,score", "limit": "10000"})
-    players = db_get("players", {"select": "id,pseudo", "limit": "5000"})
-    names = {str(p["id"]): p.get("pseudo", "Joueur") for p in players}
-    scores = {pid: 0 for pid in names}
-    for link in links:
-        pid = str(link["player_id"])
-        if pid in scores:
-            scores[pid] += int(link.get("score") or 0)
-    ranking = sorted(
-        [(score, names[pid]) for pid, score in scores.items()],
-        key=lambda item: item[0],
-        reverse=True,
-    )
-    ranking = [item for item in ranking if item[0] > 0] + [
-        item for item in ranking if item[0] == 0
-    ]
-    if not ranking:
-        st.info("Aucun joueur enregistré.")
+        st.error("Cette salle n'existe plus.")
+        if st.button("RETOUR AU QUARTIER GÉNÉRAL"):
+            reset_game_session()
+            st.rerun()
         return
-    podium = st.columns(3)
-    medals = ["01 / COMMANDER", "02 / OPERATIVE", "03 / AGENT"]
-    for i, col in enumerate(podium):
-        with col:
-            if i < len(ranking):
-                score, name = ranking[i]
-                st.markdown(
-                    f"""
-                    <div class="panel" style="text-align:center;min-height:150px">
-                      <div class="panel-label">{medals[i]}</div>
-                      <div class="panel-title">{name}</div>
-                      <div style="font:800 27px 'DM Mono',monospace;color:#75d7df;margin-top:14px">{score:,} PTS</div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-    st.markdown("### ALL OPERATIVES")
-    for position, (score, name) in enumerate(ranking, 1):
-        st.markdown(
-            f"""
-            <div class="rank-row">
-              <span class="rank-num">{position:02d}</span>
-              <span class="rank-name">{name}</span>
-              <span class="rank-score">{score:,} PTS</span>
-            </div>
-            """,
-            unsafe_allow_html=True,
+
+    participants = get_participants(game_id)
+
+    st.markdown(f"""
+    <div class="panel panel-gold">
+        <div class="eyebrow">CONNEXION MULTIJOUEUR</div>
+        <h2>SALLE {game["code"]}</h2>
+        <p>Réseau sécurisé · Synchronisation active</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown("### 👥 AGENTS CONNECTÉS")
+
+    for participant in participants:
+        host_mark = " ★ HÔTE" if participant["player_id"] == game["host_id"] else ""
+        st.write(
+            f"**{participant['pseudo']}**{host_mark} "
+            f"— {participant['score']:,} pts".replace(",", " ")
         )
 
+    if game["status"] == "waiting":
+        st.markdown(
+            f'<div class="room-code">{game["code"]}</div>',
+            unsafe_allow_html=True
+        )
 
-# ========================= APP SHELL ==========================
+        st.info("En attente du lancement de la mission par l'hôte.")
 
-hero_header()
+        if game["host_id"] == player["id"]:
+            if st.button("🚀 LANCER LA PARTIE"):
+                try:
+                    start_room(game, player)
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Impossible de lancer : {e}")
+        else:
+            st.caption("L'hôte lancera la partie. Ton écran se mettra à jour automatiquement.")
+
+        if st.button("QUITTER LA SALLE"):
+            reset_game_session()
+            st.rerun()
+
+        return
+
+    questions = prepare_multi_questions(game_id)
+
+    if not questions:
+        st.error("Impossible de charger les questions.")
+        return
+
+    completed, answered = get_multi_progress(
+        game_id, participants, questions
+    )
+
+    if completed >= len(questions):
+        db_patch("games", {
+            "id": f"eq.{game_id}"
+        }, {
+            "status": "finished"
+        })
+        st.rerun()
+        return
+
+    if game["status"] == "finished":
+        st.rerun()
+        return
+
+    question = questions[completed]
+    question_id = str(question["id"])
+    already_answered = (
+        str(player["id"]), question_id
+    ) in answered
+
+    if already_answered:
+        st.success("Réponse enregistrée. En attente des autres agents...")
+        st.progress(completed / len(questions))
+        st.info(
+            f"Question {completed + 1}/{len(questions)} — "
+            "La prochaine question apparaîtra lorsque tous les joueurs auront répondu."
+        )
+
+    else:
+        timer_key = f"multi_start_{game_id}_{question_id}"
+
+        if timer_key not in st.session_state:
+            st.session_state[timer_key] = time.time()
+
+        elapsed = time.time() - st.session_state[timer_key]
+        remaining = max(0, TIME_LIMIT - elapsed)
+
+        st.progress(
+            completed / len(questions),
+            text=f"MISSION MULTIJOUEUR · QUESTION {completed + 1}/{len(questions)}"
+        )
+
+        options = get_options(question)
+
+        st.markdown(f"""
+        <div class="question-box">
+            <div class="eyebrow">MISSION EN COURS</div>
+            <h2>{question.get("category") or "GÉNÉRAL"}</h2>
+            <h3>{question["question"]}</h3>
+        </div>
+        """, unsafe_allow_html=True)
+
+        st.markdown(f"### ⏱️ {remaining:04.1f} secondes restantes")
+        st.progress(remaining / TIME_LIMIT)
+
+        choice = st.radio(
+            "Sélectionne ta réponse :",
+            options,
+            index=None,
+            key=f"multi_choice_{game_id}_{question_id}"
+        )
+
+        if remaining <= 0:
+            try:
+                submit_multi_answer(
+                    game, player, question, -1, TIME_LIMIT
+                )
+                st.rerun()
+            except Exception as e:
+                st.error(f"Erreur d'enregistrement : {e}")
+            return
+
+        if st.button("VALIDER MA RÉPONSE"):
+            if choice is None:
+                st.warning("Sélectionne une réponse.")
+            else:
+                answer_index = options.index(choice)
+                try:
+                    submit_multi_answer(
+                        game, player, question,
+                        answer_index, elapsed
+                    )
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Impossible d'enregistrer : {e}")
+
+    st.markdown("### 🏆 SCORES DE LA SALLE")
+
+    current_scores = get_participants(game_id)
+    current_scores.sort(
+        key=lambda p: p["score"],
+        reverse=True
+    )
+
+    for position, participant in enumerate(current_scores, 1):
+        st.write(
+            f"**{position}. {participant['pseudo']}** "
+            f"— {participant['score']:,} pts".replace(",", " ")
+        )
+
+    if st.button("QUITTER LA PARTIE"):
+        reset_game_session()
+        st.rerun()
+
+
+# ---------------- INTERFACE PRINCIPALE ----------------
+
+show_header()
+
 player = st.session_state.player
 
 if not player:
-    st.markdown("## ACCESS TERMINAL")
-    panel(
-        "IDENTIFICATION REQUIRED",
-        "AGENT AUTHENTICATION",
-        "Entre ton nom d'agent pour accéder au centre de commandement NEXORA.",
+    st.markdown("""
+    <div class="panel panel-gold">
+        <div class="eyebrow">IDENTIFICATION REQUISE</div>
+        <h2>ACCÈS AU QUARTIER GÉNÉRAL</h2>
+        <p>Identifie-toi pour accéder aux opérations NEXORA.</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    pseudo = st.text_input(
+        "IDENTIFIANT AGENT",
+        max_chars=20,
+        placeholder="Ton pseudo..."
     )
-    pseudo = st.text_input("IDENTIFIANT / PSEUDO", max_chars=24, placeholder="Ton pseudo")
-    if st.button("AUTHENTICATE AND ENTER"):
+
+    if st.button("AUTHENTIFICATION"):
         login(pseudo)
-    st.markdown('<div class="footerline">NEXORA INTELLIGENCE DIVISION · HQ-01</div>', unsafe_allow_html=True)
+
     st.stop()
 
-# Top navigation
-nav1, nav2, nav3 = st.columns([5, 1, 1])
-with nav1:
-    st.markdown(
-        f'<div style="padding:10px 0;color:#9eafb8;font:11px DM Mono,monospace;letter-spacing:.12em">OPERATOR CONNECTED // <strong style="color:#e7b66c">{player["pseudo"]}</strong></div>',
-        unsafe_allow_html=True,
+
+# ---------------- BARRE LATÉRALE ----------------
+
+with st.sidebar:
+    st.markdown("## 🛰️ NEXORA")
+    st.markdown("### AGENT IDENTIFIÉ")
+    st.success(player["pseudo"])
+
+    st.caption(
+        f"Score global : {int(player.get('total_score') or 0):,} pts"
+        .replace(",", " ")
     )
-with nav2:
-    if st.button("HOME"):
-        st.session_state.game = None
-        go("home")
-with nav3:
-    if st.button("LOG OUT"):
-        logout()
+
+    st.divider()
+
+    if st.button("🏠 QUARTIER GÉNÉRAL"):
+        reset_game_session()
+        st.rerun()
+
+    if st.button("🏆 CLASSEMENT MONDIAL"):
+        reset_game_session()
+        st.session_state.mode = "ranking"
+        st.rerun()
+
+    if st.button("🔄 CHANGER DE JOUEUR"):
+        st.session_state.player = None
+        reset_game_session()
+        st.rerun()
+
+    st.divider()
+    st.caption("NEXORA NETWORK · SYSTEM ONLINE")
+
+
+# ---------------- ROUTAGE DES PARTIES ----------------
+
+if st.session_state.game_id:
+    render_multi()
+    st.stop()
+
+if st.session_state.mode == "solo":
+    render_solo()
+    st.stop()
+
+if st.session_state.mode == "ranking":
+    show_leaderboard()
+    st.stop()
+
+
+# ---------------- ACCUEIL ----------------
+
+st.markdown("## QUARTIER GÉNÉRAL")
+st.caption("Choisis ton opération. Chaque réponse correcte augmente ton score global.")
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric("MODE DE JEU", "SOLO")
+col2.metric("MODE EN LIGNE", "MULTI")
+col3.metric("TEMPS PAR QUESTION", "15 SEC")
+
+tab_solo, tab_multi, tab_ranking = st.tabs([
+    "🎯 OPÉRATION SOLO",
+    "🌐 OPÉRATION MULTIJOUEUR",
+    "🏆 CLASSEMENT"
+])
+
+
+# ---------------- TAB SOLO ----------------
+
+with tab_solo:
+    st.markdown("### 🎯 Entraînement individuel")
+    st.write("Réponds rapidement pour gagner jusqu'à 1 000 points par question.")
+
+    try:
+        categories = ["Toutes les catégories"] + get_categories()
+
+        category = st.selectbox(
+            "Catégorie de mission",
+            categories,
+            key="solo_category"
+        )
+
+        available = get_questions(category)
+
+        if available:
+            amount = st.select_slider(
+                "Nombre de questions",
+                options=list(range(5, min(30, len(available)) + 1, 5))
+                if len(available) >= 5 else [len(available)]
+            )
+
+            st.caption(f"{len(available)} questions disponibles.")
+
+            if st.button("🚀 COMMENCER L'OPÉRATION SOLO"):
+                start_solo(category, amount)
+        else:
+            st.warning("Aucune question disponible dans cette catégorie.")
+
+    except Exception as e:
+        st.error(f"Impossible de charger les questions : {e}")
+
+
+# ---------------- TAB MULTI ----------------
+
+with tab_multi:
+    st.markdown("### 🌐 Opérations en équipe")
+    st.write("Crée une salle et invite tes amis avec un code à six caractères.")
+
+    left, right = st.columns(2)
+
+    with left:
+        st.markdown("""
+        <div class="panel">
+            <div class="eyebrow">NOUVELLE OPÉRATION</div>
+            <h3>🛰️ CRÉER UNE SALLE</h3>
+            <p>Tu seras l'hôte et tu pourras lancer la mission.</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        if st.button("CRÉER MON SALON"):
+            try:
+                game = create_room(player)
+                st.session_state.game_id = game["id"]
+                st.session_state.mode = "multi"
+                st.rerun()
+            except Exception as e:
+                st.error(f"Création impossible : {e}")
+
+    with right:
+        st.markdown("""
+        <div class="panel">
+            <div class="eyebrow">REJOINDRE UNE OPÉRATION</div>
+            <h3>🎟️ ENTRER UN CODE</h3>
+            <p>Rejoins une salle créée par un autre joueur.</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+        code = st.text_input(
+            "CODE DE SALLE",
+            max_chars=6,
+            placeholder="ABC123"
+        ).strip().upper()
+
+        if st.button("REJOINDRE LE SALON"):
+            if len(code) != 6:
+                st.warning("Le code doit contenir six caractères.")
+            else:
+                try:
+                    game = join_room(code, player)
+                    st.session_state.game_id = game["id"]
+                    st.session_state.mode = "multi"
+                    st.rerun()
+                except Exception as e:
+                    st.error(f"Connexion impossible : {e}")
+
+
+# ---------------- TAB CLASSEMENT ----------------
+
+with tab_ranking:
+    show_leaderboard()
+
+
+# ---------------- PIED DE PAGE ----------------
+
 st.divider()
 
-
-# ------------------------- HOME -------------------------------
-
-if st.session_state.page == "home":
-    st.markdown("## COMMAND DECK")
-    st.markdown(
-        '<div class="hud"><span>FACILITY STATUS: <strong>OPERATIONAL</strong></span><span>THREAT LEVEL: <strong>LOW</strong></span><span>ACTIVE MODE: <strong>STANDBY</strong></span></div>',
-        unsafe_allow_html=True,
-    )
-    a, b, c = st.columns(3)
-    with a:
-        panel("01 / TRAINING SIMULATION", "SOLO ARENA", "Entraîne-toi seul, améliore ta vitesse et construis ton score.")
-        if st.button("OPEN SOLO TRAINING"):
-            go("solo_setup")
-    with b:
-        panel("02 / TEAM OPERATIONS", "MULTIPLAYER", "Crée une salle sécurisée ou rejoins une opération avec ton équipe.")
-        if st.button("OPEN MULTIPLAYER"):
-            go("multi")
-    with c:
-        panel("03 / INTELLIGENCE BOARD", "GLOBAL RANKING", "Consulte les agents les plus performants du réseau.")
-        if st.button("VIEW RANKING"):
-            go("ranking")
-
-
-# ------------------------- SOLO SETUP -------------------------
-
-elif st.session_state.page == "solo_setup":
-    st.markdown("## SOLO TRAINING // CONFIGURATION")
-    try:
-        categories = ["Toutes"] + get_categories()
-        left, right = st.columns(2)
-        with left:
-            category = st.selectbox("MISSION CATEGORY", categories)
-        with right:
-            number = st.selectbox("QUESTION COUNT", [5, 10, 15, 20])
-        if st.button("INITIALIZE TRAINING"):
-            questions = get_questions(category)
-            random.shuffle(questions)
-            questions = questions[:number]
-            if not questions:
-                st.warning("Aucune question disponible pour cette catégorie.")
-            else:
-                st.session_state.solo_questions = questions
-                st.session_state.solo_index = 0
-                st.session_state.solo_score = 0
-                st.session_state.solo_started_at = time.time()
-                st.session_state.solo_answered = False
-                st.session_state.solo_feedback = None
-                st.session_state.solo_points = 0
-                go("solo_game")
-    except Exception as exc:
-        st.error(f"Erreur de configuration : {exc}")
-
-
-# ------------------------- SOLO GAME --------------------------
-
-elif st.session_state.page == "solo_game":
-    questions = st.session_state.solo_questions
-    index = st.session_state.solo_index
-    if not questions:
-        st.warning("Aucune session solo active.")
-        if st.button("BACK TO TRAINING"):
-            go("solo_setup")
-    elif index >= len(questions):
-        st.markdown("## TRAINING COMPLETE")
-        st.metric("FINAL SCORE", f"{st.session_state.solo_score:,} PTS")
-        st.success(f"Simulation terminée : {len(questions)} questions.")
-        if st.button("NEW TRAINING"):
-            go("solo_setup")
-        if st.button("RETURN TO COMMAND DECK"):
-            go("home")
-    else:
-        # A single refresh loop drives the timer. The timer is never restarted
-        # merely because Streamlit reruns the script.
-        st_autorefresh(interval=250, key=f"solo_tick_{index}")
-        if st.session_state.solo_started_at is None:
-            st.session_state.solo_started_at = time.time()
-        q = questions[index]
-        options = get_options(q)
-        st.markdown(
-            f'<div class="hud"><span>SOLO SIMULATION</span><span>QUESTION <strong>{index + 1}/{len(questions)}</strong></span><span>SCORE <strong>{st.session_state.solo_score:,}</strong></span></div>',
-            unsafe_allow_html=True,
-        )
-        elapsed, remaining = render_timer(st.session_state.solo_started_at)
-        st.markdown(
-            f'<div class="question-box"><div class="q-label">INCOMING CHALLENGE // {index + 1:02d}</div><div class="q-text">{q.get("question", "Question indisponible")}</div></div>',
-            unsafe_allow_html=True,
-        )
-        if not st.session_state.solo_answered:
-            if remaining <= 0:
-                st.session_state.solo_answered = True
-                st.session_state.solo_feedback = "timeout"
-                st.rerun()
-            choice = st.radio("SELECT YOUR ANSWER", options, index=None, key=f"solo_choice_{index}")
-            if st.button("LOCK ANSWER"):
-                if choice is None:
-                    st.warning("Choisis une réponse.")
-                else:
-                    elapsed = time.time() - st.session_state.solo_started_at
-                    if elapsed >= TIME_LIMIT:
-                        st.session_state.solo_feedback = "timeout"
-                    else:
-                        answer_index = options.index(choice)
-                        if answer_index == int(q["correct_index"]):
-                            earned = points_for(elapsed)
-                            st.session_state.solo_score += earned
-                            st.session_state.solo_points = earned
-                            st.session_state.solo_feedback = "correct"
-                        else:
-                            st.session_state.solo_points = 0
-                            st.session_state.solo_feedback = "incorrect"
-                    st.session_state.solo_answered = True
-                    st.rerun()
-        else:
-            if st.session_state.solo_feedback == "correct":
-                st.success(f"Correct answer // +{st.session_state.solo_points} points")
-            elif st.session_state.solo_feedback == "incorrect":
-                st.error("Incorrect answer // 0 point")
-            else:
-                st.warning("Time expired // 0 point")
-            st.info(f"Bonne réponse : {options[int(q['correct_index'])]}")
-            explanation = q.get("explanation")
-            if explanation:
-                st.write(explanation)
-            if st.button("NEXT CHALLENGE"):
-                st.session_state.solo_index += 1
-                st.session_state.solo_started_at = time.time()
-                st.session_state.solo_answered = False
-                st.session_state.solo_feedback = None
-                st.session_state.solo_points = 0
-                st.rerun()
-
-
-# ------------------------- MULTI MENU -------------------------
-
-elif st.session_state.page == "multi":
-    st.markdown("## MULTIPLAYER // OPERATIONS")
-    left, right = st.columns(2)
-    with left:
-        panel("HOST AN OPERATION", "CREATE SECURE ROOM", "Génère un code privé et rassemble ton équipe dans le lobby.")
-        if st.button("GENERATE ROOM CODE"):
-            create_game()
-    with right:
-        panel("JOIN AN OPERATION", "ENTER ACCESS CODE", "Entre le code à six caractères transmis par l'hôte.")
-        room_code = st.text_input("ACCESS CODE", max_chars=6, placeholder="ABC123")
-        if st.button("JOIN ROOM"):
-            join_game(room_code)
-    if st.button("RETURN TO COMMAND DECK"):
-        go("home")
-
-
-# ------------------------- LOBBY ------------------------------
-
-elif st.session_state.page == "lobby":
-    if not st.session_state.game:
-        go("multi")
-    game = refresh_game()
-    # Poll the database from each player's own Streamlit session.
-    st_autorefresh(interval=1500, key=f"lobby_poll_{game['id']}")
-    if game.get("status") == "playing":
-        st.session_state.multi_timer_question = None
-        st.session_state.multi_started_at = None
-        go("multiplayer")
-    if game.get("status") == "finished":
-        st.info("Cette opération est déjà terminée.")
-        if st.button("RETURN TO COMMAND DECK"):
-            st.session_state.game = None
-            go("home")
-        st.stop()
-
-    st.markdown("## SECURE BRIEFING ROOM")
-    st.markdown(f'<div class="codebox">{game["code"]}</div>', unsafe_allow_html=True)
-    st.caption("TRANSMETS CE CODE AUX AUTRES AGENTS")
-    st.markdown("### TEAM ROSTER")
-    try:
-        people = get_room_players(game["id"])
-        cols = st.columns(min(max(len(people), 1), 4))
-        for i, person in enumerate(people):
-            with cols[i % len(cols)]:
-                st.markdown(
-                    f'<div class="panel"><div class="panel-label">AGENT {i + 1:02d}</div><div class="panel-title">{person["pseudo"]}</div><div class="panel-copy"><span class="status-dot"></span>CONNECTED</div></div>',
-                    unsafe_allow_html=True,
-                )
-        st.caption(f"{len(people)} operative(s) connected.")
-    except Exception as exc:
-        st.error(f"Impossible de charger les joueurs : {exc}")
-
-    is_host = str(game["host_id"]) == str(player["id"])
-    if is_host:
-        st.warning("Tu es l'hôte. Le lancement sera détecté automatiquement par tous les joueurs.")
-        if st.button("LAUNCH OPERATION"):
-            try:
-                start_game()
-            except Exception as exc:
-                st.error(f"Impossible de lancer : {exc}")
-    else:
-        st.info("En attente du signal de lancement de l'hôte…")
-    col_a, col_b = st.columns(2)
-    with col_a:
-        if st.button("REFRESH LOBBY"):
-            st.rerun()
-    with col_b:
-        if st.button("LEAVE ROOM"):
-            leave_room()
-
-
-# ------------------------- MULTIPLAYER GAME ------------------
-
-elif st.session_state.page == "multiplayer":
-    if not st.session_state.game:
-        st.warning("Aucune opération active.")
-        if st.button("RETURN TO MULTIPLAYER"):
-            go("multi")
-        st.stop()
-
-    game = refresh_game()
-    if game.get("status") == "finished":
-        st.markdown("## OPERATION DEBRIEF")
-        people = get_room_players(game["id"])
-        for position, person in enumerate(
-            sorted(people, key=lambda x: x["score"], reverse=True), 1
-        ):
-            st.markdown(
-                f'<div class="rank-row"><span class="rank-num">{position:02d}</span><span class="rank-name">{person["pseudo"]}</span><span class="rank-score">{person["score"]:,} PTS</span></div>',
-                unsafe_allow_html=True,
-            )
-        if st.button("RETURN TO COMMAND DECK"):
-            st.session_state.game = None
-            go("home")
-        st.stop()
-
-    if game.get("status") != "playing":
-        st.info("La salle n'a pas encore été lancée.")
-        if st.button("BACK TO LOBBY"):
-            go("lobby")
-        st.stop()
-
-    # IMPORTANT: one stable refresh loop per room. It causes a Streamlit rerun
-    # every 500 ms, so the countdown is redrawn without resetting its start time.
-    st_autorefresh(interval=POLL_INTERVAL_MS, key=f"multi_live_poll_{game['id']}")
-
-    st.markdown("## LIVE OPERATION // MULTIPLAYER ARENA")
-    st.markdown(
-        f'<div class="hud"><span>ROOM <strong>{game["code"]}</strong></span><span>STATUS <strong>LIVE</strong></span><span>AGENT <strong>{player["pseudo"]}</strong></span></div>',
-        unsafe_allow_html=True,
-    )
-
-    try:
-        questions = ordered_multi_questions(game)
-        if not questions:
-            st.error("Aucune question disponible dans la base.")
-            st.stop()
-
-        answers = get_player_answers(game["id"], player["id"])
-        answered_ids = {str(row["question_id"]) for row in answers}
-        remaining = [q for q in questions if str(q["id"]) not in answered_ids]
-
-        if not remaining:
-            st.success("Toutes tes questions sont terminées. En attente des autres agents ou de la clôture par l'hôte.")
-            people = get_room_players(game["id"])
-            st.markdown("### LIVE SCOREBOARD")
-            for position, person in enumerate(
-                sorted(people, key=lambda x: x["score"], reverse=True), 1
-            ):
-                st.markdown(
-                    f'<div class="rank-row"><span class="rank-num">{position:02d}</span><span class="rank-name">{person["pseudo"]}</span><span class="rank-score">{person["score"]:,} PTS</span></div>',
-                    unsafe_allow_html=True,
-                )
-            if str(game["host_id"]) == str(player["id"]):
-                if st.button("END OPERATION"):
-                    db_patch("games", {"id": f"eq.{game['id']}"}, {"status": "finished"})
-                    st.rerun()
-            else:
-                st.info("L'hôte terminera l'opération lorsque tout le monde aura fini.")
-            st.stop()
-
-        q = remaining[0]
-        timer_key = f"{game['id']}_{player['id']}_{q['id']}"
-        if st.session_state.multi_timer_question != timer_key:
-            st.session_state.multi_timer_question = timer_key
-            st.session_state.multi_started_at = time.time()
-
-        if st.session_state.multi_started_at is None:
-            st.session_state.multi_started_at = time.time()
-
-        current_number = len(answered_ids) + 1
-        st.markdown(
-            f'<div class="hud"><span>CHALLENGE <strong>{current_number:02d}/{len(questions):02d}</strong></span><span>COMPLETED <strong>{len(answered_ids)}/{len(questions)}</strong></span><span>TIME LIMIT <strong>15 SEC</strong></span></div>',
-            unsafe_allow_html=True,
-        )
-        elapsed, remaining_time = render_timer(st.session_state.multi_started_at)
-        st.markdown(
-            f'<div class="question-box"><div class="q-label">ENCRYPTED KNOWLEDGE TEST // {current_number:02d}</div><div class="q-text">{q.get("question", "Question indisponible")}</div></div>',
-            unsafe_allow_html=True,
-        )
-
-        options = get_options(q)
-        if not options:
-            st.error("Cette question ne contient aucune proposition.")
-            st.stop()
-
-        if remaining_time <= 0:
-            try:
-                record_multi_answer(game, player, q, -1, 0)
-                st.session_state.multi_timer_question = None
-                st.session_state.multi_started_at = None
-                st.warning("Temps écoulé. Réponse enregistrée : 0 point.")
-                st.rerun()
-            except Exception as exc:
-                st.error(f"Impossible d'enregistrer le délai : {exc}")
-                st.stop()
-
-        selected = st.radio(
-            "SELECT YOUR RESPONSE",
-            options,
-            index=None,
-            key=f"multi_choice_{game['id']}_{player['id']}_{q['id']}",
-            disabled=remaining_time <= 0,
-        )
-        if st.button("SUBMIT RESPONSE"):
-            if selected is None:
-                st.warning("Sélectionne une réponse avant de valider.")
-            else:
-                elapsed_now = time.time() - st.session_state.multi_started_at
-                if elapsed_now >= TIME_LIMIT:
-                    answer_index = -1
-                    earned = 0
-                else:
-                    answer_index = options.index(selected)
-                    is_correct = answer_index == int(q["correct_index"])
-                    earned = points_for(elapsed_now) if is_correct else 0
-                try:
-                    correct, message = record_multi_answer(
-                        game, player, q, answer_index, earned
-                    )
-                    st.session_state.multi_timer_question = None
-                    st.session_state.multi_started_at = None
-                    if answer_index < 0:
-                        st.warning("Temps écoulé. 0 point.")
-                    elif correct:
-                        st.success(f"Bonne réponse ! +{earned} points.")
-                    else:
-                        st.error("Réponse incorrecte. 0 point.")
-                    st.rerun()
-                except Exception as exc:
-                    st.error(f"Erreur pendant l'enregistrement : {exc}")
-
-        with st.expander("LIVE TEAM SCOREBOARD"):
-            people = get_room_players(game["id"])
-            for position, person in enumerate(
-                sorted(people, key=lambda x: x["score"], reverse=True), 1
-            ):
-                st.write(f"{position}. **{person['pseudo']}** — {person['score']:,} pts")
-
-    except Exception as exc:
-        st.error(f"Erreur pendant la partie : {exc}")
-        st.caption("Vérifie les données des questions et les permissions Supabase (SELECT / INSERT / UPDATE).")
-
-
-# ------------------------- RANKING ----------------------------
-
-elif st.session_state.page == "ranking":
-    st.markdown("## INTELLIGENCE BOARD")
-    try:
-        show_leaderboard()
-    except Exception as exc:
-        st.error(f"Classement indisponible : {exc}")
-    if st.button("RETURN TO COMMAND DECK"):
-        go("home")
-
-
-# ------------------------- FOOTER -----------------------------
-
-st.markdown(
-    '<div class="footerline">NEXORA INTELLIGENCE DIVISION // THINK FASTER · PLAY SMARTER · STAY SHARP</div>',
-    unsafe_allow_html=True,
-)
+st.markdown("""
+<div style="text-align:center;padding:20px">
+    <div class="eyebrow">NEXORA · SECRET HEADQUARTERS</div>
+    <p style="color:#81948a;font-size:12px;letter-spacing:2px">
+        KNOWLEDGE · COMPETITION · INTELLIGENCE
+    </p>
+</div>
+""", unsafe_allow_html=True)
