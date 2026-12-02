@@ -293,6 +293,64 @@ small {
 footer {
     visibility: hidden;
 }
+
+/* ==========================================
+   NEXORA FIX — VISIBILIDAD EN ORDENADOR
+   ========================================== */
+
+.stApp input,
+.stApp textarea {
+    background-color: #17252a !important;
+    color: #e8f0ed !important;
+    -webkit-text-fill-color: #e8f0ed !important;
+    border-color: #52675b !important;
+}
+
+[data-baseweb="select"] > div {
+    background-color: #17252a !important;
+    color: #e8f0ed !important;
+    border-color: #52675b !important;
+}
+
+[data-baseweb="select"] span {
+    color: #e8f0ed !important;
+}
+
+[data-baseweb="popover"],
+[data-baseweb="menu"],
+[role="listbox"] {
+    background-color: #17252a !important;
+    color: #e8f0ed !important;
+}
+
+[role="option"] {
+    background-color: #17252a !important;
+    color: #e8f0ed !important;
+}
+
+[role="option"]:hover {
+    background-color: #35494a !important;
+    color: #ffffff !important;
+}
+
+[data-baseweb="select"] [role="option"] *,
+[data-baseweb="menu"] * {
+    color: #e8f0ed !important;
+}
+
+.stApp input::placeholder,
+.stApp textarea::placeholder {
+    color: #9fb0a8 !important;
+    -webkit-text-fill-color: #9fb0a8 !important;
+}
+
+[data-testid="stSelectbox"],
+[data-testid="stMultiSelect"],
+[data-testid="stNumberInput"],
+[data-testid="stTextInput"] {
+    color: #e8f0ed !important;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
