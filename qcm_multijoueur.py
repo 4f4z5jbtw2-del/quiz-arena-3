@@ -132,21 +132,6 @@ div.stButton>button:hover {background:linear-gradient(100deg,#347fff,#5594ff);bo
 .stProgress>div>div>div {background:#3980ff;}
 hr {border-color:#1b2d58;}
 footer {visibility:hidden;}
-/* NEXORA 5.0 — premium character lobby + touch-first layout */
-.nx-lobby {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);gap:22px;align-items:center;border:1px solid #294783;border-radius:22px;padding:22px;background:radial-gradient(circle at 72% 20%,#193a78 0%,transparent 38%),linear-gradient(125deg,#101d40,#080f25 70%);box-shadow:0 18px 48px #0006;margin:12px 0 22px;overflow:hidden;}
-.nx-avatar-stage {min-height:320px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 80%,#254b91 0%,#101d3c 42%,transparent 72%);border-radius:18px;}
-.nx-avatar-stage img {max-height:390px;max-width:100%;object-fit:contain;filter:drop-shadow(0 18px 22px #0008);}
-.nx-avatar-placeholder {font-size:110px;filter:drop-shadow(0 12px 20px #0008);}
-.nx-stat {background:#0b1530;border:1px solid #294783;border-radius:13px;padding:14px;margin:7px 0;}
-.nx-stat small {display:block;color:#9eb8e9;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;}
-.nx-stat strong {font:800 25px Orbitron,sans-serif;color:#eaf2ff;}
-.nx-mode-card {border:1px solid #294783;border-radius:16px;background:linear-gradient(145deg,#101d40,#0b132b);padding:16px;min-height:120px;margin-bottom:12px;}
-.nx-mode-card h3 {margin:0 0 6px;color:#fff;}
-@media(max-width:760px){.block-container{padding-left: .8rem;padding-right:.8rem;padding-top:.7rem}.nx-lobby{grid-template-columns:1fr;padding:14px;gap:8px}.nx-avatar-stage{min-height:230px}.nx-avatar-stage img{max-height:270px}.nx-avatar-placeholder{font-size:82px}div.stButton>button{min-height:54px;font-size:16px}div[data-testid="stTabs"] button[role="tab"]{min-height:54px;padding:10px 12px;font-size:13px}}
-/* Keep tap targets comfortable on phones */
-.stRadio [role="radiogroup"] label{padding:10px 12px!important;border:1px solid #294783;border-radius:10px;margin:6px 0;background:#0d1733;}
-.stRadio [role="radiogroup"] label:has(input:checked){border-color:#75a7ff;background:#142b59;}
-
 /* Four original main sections: larger, equal and easier to enter */
 div[data-testid="stTabs"] button[role="tab"] {min-height:62px;padding:13px 22px;border:1px solid #294783;border-radius:12px;background:linear-gradient(145deg,#101b3b,#0b132b);margin:3px;font-weight:800;font-size:15px;}
 div[data-testid="stTabs"] button[role="tab"] p {font-size:15px;font-weight:800;}
@@ -251,56 +236,6 @@ def categories():
 def difficulty_options():
     return {tr("all_difficulties"):"all",tr("easy"):"easy",tr("medium"):"medium",tr("hard"):"hard",tr("expert"):"expert"}
 
-def get_profile(player):
-    try:
-        rows=db_get("player_profiles",{"player_id":f"eq.{player['id']}","select":"player_id,avatar_name,skin_tone,hair_style,hair_color,jacket,pants,shoes,updated_at","limit":"1"})
-        if rows: return rows[0]
-    except Exception:
-        return {"player_id":player["id"],"avatar_name":"NEXORA Rookie","skin_tone":"light","hair_style":"wavy","hair_color":"brown","jacket":"forest_green","pants":"beige_chinos","shoes":"nexora_court"}
-    return {"player_id":player["id"],"avatar_name":"NEXORA Rookie","skin_tone":"light","hair_style":"wavy","hair_color":"brown","jacket":"forest_green","pants":"beige_chinos","shoes":"nexora_court"}
-
-def save_profile(player, values):
-    payload={"player_id":player["id"],**values,"updated_at":datetime.utcnow().isoformat()+"Z"}
-    h=dict(HEADERS); h["Prefer"]="resolution=merge-duplicates,return=representation"
-    r=requests.post(f"{API}/player_profiles?on_conflict=player_id",headers=h,json=payload,timeout=15)
-    if not r.ok: raise Exception(r.text)
-    return r.json() if r.text else []
-
-def avatar_image():
-    candidates=[Path(__file__).with_name("nexora_avatar.png"),Path(__file__).with_name("nexora_skin.png")]
-    for path in candidates:
-        if path.exists():
-            st.image(str(path),use_container_width=True)
-            return
-    st.markdown('<div class="nx-avatar-placeholder">🧑🏻‍💻</div>',unsafe_allow_html=True)
-    st.caption("Añade nexora_avatar.png junto al Python para mostrar tu skin personalizada.")
-
-def profile_editor(player):
-    st.subheader("PERSONAJE · PERSONALIZACIÓN")
-    st.caption("Tu avatar se guarda en tu cuenta. Los objetos desbloqueados se conectarán al inventario en la siguiente fase.")
-    profile=get_profile(player)
-    left,right=st.columns([1,1.2])
-    with left:
-        st.markdown('<div class="nx-avatar-stage">',unsafe_allow_html=True)
-        avatar_image()
-        st.markdown('</div>',unsafe_allow_html=True)
-    with right:
-        with st.form("avatar_profile_form"):
-            avatar_name=st.text_input("Nombre del personaje",value=profile.get("avatar_name") or "NEXORA Rookie",max_chars=24)
-            skin_tone=st.selectbox("Tono de piel",["light","medium","tan","dark"],index=["light","medium","tan","dark"].index(profile.get("skin_tone","light")) if profile.get("skin_tone") in ["light","medium","tan","dark"] else 0)
-            hair_style=st.selectbox("Peinado",["wavy","short","curly","flow","long"],index=["wavy","short","curly","flow","long"].index(profile.get("hair_style","wavy")) if profile.get("hair_style") in ["wavy","short","curly","flow","long"] else 0)
-            hair_color=st.selectbox("Color de pelo",["brown","dark_brown","black","blond","auburn"],index=["brown","dark_brown","black","blond","auburn"].index(profile.get("hair_color","brown")) if profile.get("hair_color") in ["brown","dark_brown","black","blond","auburn"] else 0)
-            jacket=st.selectbox("Chaqueta",["forest_green","navy","black","cream"],index=["forest_green","navy","black","cream"].index(profile.get("jacket","forest_green")) if profile.get("jacket") in ["forest_green","navy","black","cream"] else 0)
-            pants=st.selectbox("Pantalón",["beige_chinos","dark_chinos","black_cargo"],index=["beige_chinos","dark_chinos","black_cargo"].index(profile.get("pants","beige_chinos")) if profile.get("pants") in ["beige_chinos","dark_chinos","black_cargo"] else 0)
-            shoes=st.selectbox("Zapatillas",["nexora_court","nexora_high","nexora_runner"],index=["nexora_court","nexora_high","nexora_runner"].index(profile.get("shoes","nexora_court")) if profile.get("shoes") in ["nexora_court","nexora_high","nexora_runner"] else 0)
-            submitted=st.form_submit_button("GUARDAR PERSONAJE")
-        if submitted:
-            try:
-                save_profile(player,{"avatar_name":avatar_name.strip() or "NEXORA Rookie","skin_tone":skin_tone,"hair_style":hair_style,"hair_color":hair_color,"jacket":jacket,"pants":pants,"shoes":shoes})
-                st.success("Personaje guardado.")
-                st.rerun()
-            except Exception as e: st.error("No se pudo guardar el personaje. Ejecuta primero la migración SQL NEXORA 5.0: "+str(e))
-
 def leaderboard():
     st.subheader(tr("ranking_title"))
     rows=db_get("players",{"select":"pseudo,total_score","order":"total_score.desc","limit":"50"})
@@ -352,18 +287,21 @@ def render_solo():
             st.session_state.solo_feedback=None; st.session_state.solo_index+=1
             st.session_state.solo_started=time.time(); st.rerun()
         return
+    st_autorefresh(interval=400,key=f"solo_{i}")
     if st.session_state.solo_started is None: st.session_state.solo_started=time.time()
     elapsed=time.time()-st.session_state.solo_started; remaining=max(0,TIME_LIMIT-elapsed)
     st.progress((i+1)/len(qs),text=f"{tr('question')} {i+1} {tr('of')} {len(qs)}")
     st.markdown(f'<div class="nx-card"><div class="nx-kicker">{q.get("category") or "General"} · {q.get("difficulty") or "medium"}</div><h3>{q["question"]}</h3></div>',unsafe_allow_html=True)
     st.write(f"{tr('time')}: **{remaining:0.1f} s**"); st.progress(remaining/TIME_LIMIT)
-    with st.form(f"solo_answer_form_{i}"):
-        choice=st.radio(tr("choose_answer"),opts,index=None,key=f"solo_choice_{i}")
-        submitted=st.form_submit_button(tr("confirm"))
-    if submitted:
+    choice=st.radio(tr("choose_answer"),opts,index=None,key=f"solo_choice_{i}")
+    if remaining<=0:
+        try: solo_submit(q,-1,TIME_LIMIT); st.rerun()
+        except Exception as e: st.error(f"Save error: {e}")
+        return
+    if st.button(tr("confirm")):
         if choice is None: st.warning(tr("select"))
         else:
-            try: solo_submit(q,opts.index(choice),min(elapsed,TIME_LIMIT)); st.rerun()
+            try: solo_submit(q,opts.index(choice),elapsed); st.rerun()
             except Exception as e: st.error(f"Save error: {e}")
 
 def create_room(player):
@@ -409,6 +347,7 @@ def participants(game_id):
 
 def render_multi():
     gid=st.session_state.game_id; player=st.session_state.player
+    st_autorefresh(interval=800,key=f"multi_poll_{gid}")
     game_rows=db_get("games",{"id":f"eq.{gid}","limit":"1"})
     if not game_rows: st.error(tr("no_room")); return
     game=game_rows[0]
@@ -434,7 +373,7 @@ def render_multi():
         answers=db_get("game_answers",{"game_id":f"eq.{gid}","player_id":f"eq.{player['id']}","question_index":f"eq.{idx}","limit":"1"})
         st.progress(idx/len(qs),text=f"{tr('question')} {idx+1} {tr('of')} {len(qs)}")
         if answers:
-            st.success(tr("waiting")); st_autorefresh(interval=2200,key=f"wait_{gid}_{idx}")
+            st.success(tr("waiting")); st_autorefresh(interval=700,key=f"wait_{gid}_{idx}")
         else:
             q=qs[idx]; opts=options_for(q)
             # Render question text in the language selected by this player.
@@ -445,10 +384,11 @@ def render_multi():
             remaining=max(0,TIME_LIMIT-elapsed)
             st.markdown(f'<div class="nx-card"><div class="nx-kicker">{q.get("category") or "General"} · {q.get("difficulty") or "medium"}</div><h3>{q["question"]}</h3></div>',unsafe_allow_html=True)
             st.write(f"{tr('time')}: **{remaining:0.1f} s**"); st.progress(remaining/TIME_LIMIT)
-            with st.form(f"multi_answer_form_{gid}_{idx}"):
-                choice=st.radio(tr("choose_answer"),opts,index=None,key=f"multi_{gid}_{idx}_{st.session_state.language}")
-                submitted=st.form_submit_button(tr("confirm"))
-            if submitted:
+            choice=st.radio(tr("choose_answer"),opts,index=None,key=f"multi_{gid}_{idx}_{st.session_state.language}")
+            if remaining<=0:
+                try: submit_multi(game,player,idx,-1); st.rerun()
+                except Exception as e: st.error(f"Submit error: {e}")
+            elif st.button(tr("confirm")):
                 if choice is None: st.warning(tr("select"))
                 else:
                     try: submit_multi(game,player,idx,opts.index(choice)); st.rerun()
@@ -504,7 +444,6 @@ with st.sidebar:
     current_label=next((k for k,v in LANGUAGES.items() if v==st.session_state.language),"Français")
     selected_language=st.selectbox(tr("language"),list(LANGUAGES.keys()),index=list(LANGUAGES.keys()).index(current_label),key="app_language")
     st.session_state.language=LANGUAGES[selected_language]
-    if st.button("PERSONAJE" ): st.session_state.mode="profile"; st.rerun()
     if st.button(tr("home")): reset_mode(); st.rerun()
     if st.button(tr("logout")): st.session_state.player=None; reset_mode(); st.rerun()
 
@@ -512,20 +451,13 @@ if st.session_state.game_id:
     render_multi(); st.stop()
 if st.session_state.mode=="solo":
     render_solo(); st.stop()
-if st.session_state.mode=="profile":
-    profile_editor(player); st.stop()
 if st.session_state.mode=="ranking":
     leaderboard(); st.stop()
 if st.session_state.mode=="battle":
     battle_pass(player); st.stop()
 
-total_points=int(player.get("total_score") or 0)
-level_thresholds=[0,2500,6000,10000,16000,24000,35000,50000,70000,95000,125000]
-player_level=max(i for i,v in enumerate(level_thresholds) if total_points>=v)+1
-st.markdown('<div class="nx-lobby"><div><div class="nx-kicker">PLAYER LOBBY · NEXORA</div><h1 class="nx-title">NEXORA</h1><div class="nx-sub">Bienvenido de nuevo, '+str(player.get("pseudo","PLAYER"))+'</div><div class="nx-stat"><small>NIVEL ACTUAL</small><strong>'+str(player_level)+'</strong></div><div class="nx-stat"><small>PUNTOS TOTALES</small><strong>'+format(total_points,",d").replace(","," ")+'</strong></div><div class="nx-sub">Elige tu modo de juego y sigue subiendo en el ranking mundial.</div></div><div class="nx-avatar-stage">',unsafe_allow_html=True)
-avatar_image()
-st.markdown('</div></div>',unsafe_allow_html=True)
-t1,t2,t3,t4,t5=st.tabs([tr("solo"),tr("multi"),tr("ranking"),tr("battle"),"PERSONAJE"])
+st.markdown(f'<div class="nx-hero"><div class="nx-kicker">{tr("panel")}</div><h1 class="nx-title">{tr("welcome_title")}</h1><div class="nx-sub">{tr("choose")}</div></div>',unsafe_allow_html=True)
+t1,t2,t3,t4=st.tabs([tr("solo"),tr("multi"),tr("ranking"),tr("battle")])
 with t1:
     cats=[tr("all_categories")]+categories()
     cat=st.selectbox(tr("category"),cats,key="solo_category")
@@ -565,4 +497,3 @@ with t2:
             except Exception as e: st.error(str(e))
 with t3: leaderboard()
 with t4: battle_pass(player)
-with t5: profile_editor(player)
